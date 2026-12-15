@@ -1,0 +1,28 @@
+# systemd unit for the LinkFlow server on vmcloud1: /etc/systemd/system/linkflow.service
+# Settings come from .env in the app folder (mode 600, owner controll1, never in the repo).
+[Unit]
+Description=LinkFlow server (linkflow.controll.co.za)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=controll1
+Group=controll1
+WorkingDirectory=/home/controll1/apps/linkflow
+EnvironmentFile=/home/controll1/apps/linkflow/.env
+ExecStart=/home/controll1/apps/linkflow/linkflow
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/controll1/apps/linkflow/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

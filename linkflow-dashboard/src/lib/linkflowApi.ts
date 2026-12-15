@@ -14,9 +14,8 @@ interface LinkFlowUser {
   id: number;
   displayName: string;
   email?: string;
-  /** Google account profile picture, if this user ever signed in with Google
-   * (WordPress persists it as user meta, so it survives password sign-ins
-   * and session restores too — not just the Google OAuth round-trip). */
+  /** Google account profile picture (the server keeps it from the last Google
+   * sign-in, so it survives session restores too). */
   avatarUrl?: string;
 }
 
@@ -74,108 +73,35 @@ export function currentUser(): LinkFlowUser | null {
   return window.linkflowConfig?.user ?? null;
 }
 
-interface DesktopSession {
-  token: string;
-  restUrl: string;
-  deviceId: number;
-  user: LinkFlowUser;
+/** The LinkFlow server (a Go app on the owner's server since desktop 0.2.0). */
+export const DEFAULT_SERVER_URL = 'https://linkflow.controll.co.za';
+
+/**
+ * Addresses of the retired WordPress plugin. A session saved by a desktop build before 0.2.0
+ * points there; that server no longer answers, so such a session is dropped and the user signs
+ * in again (with Google) against the new server.
+ */
+const RETIRED_SERVER_HOSTS = ['controll.co.za', 'www.controll.co.za'];
+
+function isRetiredServer(restUrl: string): boolean {
+  try {
+    const url = new URL(restUrl);
+    return RETIRED_SERVER_HOSTS.includes(url.hostname.toLowerCase());
+  } catch {
+    return true;
+  }
 }
 
-export async function signInToCloud(siteUrl: string, username: string, password: string): Promise<LinkFlowUser> {
+/** Open Google sign-in for the desktop app in the system browser (Google blocks embedded WebViews). */
+export async function signInWithGoogle(serverUrl: string): Promise<void> {
   const requestId = nextRequestId();
-  logSync('info', 'authentication', 'Desktop sign-in started.', {
-    requestId,
-    siteUrl,
-    username,
-    passwordPresent: Boolean(password),
-    passwordLength: password.length,
-  });
-  const origin = new URL(siteUrl);
-  if (origin.protocol !== 'https:') {
-    logSync('error', 'authentication', 'Desktop sign-in blocked because the site is not HTTPS.', { requestId, siteUrl });
-    throw new Error('LinkFlow requires an HTTPS WordPress address.');
+  const origin = new URL(serverUrl);
+  if (origin.protocol !== 'https:' && origin.hostname !== 'localhost') {
+    logSync('error', 'authentication', 'Google sign-in blocked because the server address is not HTTPS.', { requestId, serverUrl });
+    throw new Error('LinkFlow requires an HTTPS server address.');
   }
 
-  const sessionUrl = new URL('/wp-json/linkflow/v1/desktop/session', origin).toString();
-  logSync('info', 'authentication', 'Sending credential exchange POST to WordPress.', {
-    requestId,
-    method: 'POST',
-    url: sessionUrl,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: { username, password, deviceLabel: 'LinkFlow for Windows' },
-  });
-
-  const startedAt = performance.now();
-  let response: Response;
-  try {
-    response = await fetch(sessionUrl, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-LinkFlow-Request-ID': requestId },
-      body: JSON.stringify({ username, password, deviceLabel: 'LinkFlow for Windows' }),
-      cache: 'no-store',
-    });
-  } catch (error) {
-    logSync('error', 'authentication', 'Credential exchange failed before an HTTP response was received.', {
-      requestId,
-      url: sessionUrl,
-      durationMs: Math.round(performance.now() - startedAt),
-      error,
-    });
-    throw error;
-  }
-  const session = await response.json().catch(() => null) as DesktopSession | null;
-  logSync(response.ok ? 'success' : 'error', 'authentication', 'WordPress credential exchange responded.', {
-    requestId,
-    url: sessionUrl,
-    status: response.status,
-    statusText: response.statusText,
-    durationMs: Math.round(performance.now() - startedAt),
-    responseHeaders: Object.fromEntries(response.headers.entries()),
-    responseBody: session,
-  });
-  if (!response.ok || !session?.token || !session.restUrl) {
-    throw new Error((session as { message?: string } | null)?.message || 'Unable to sign in to LinkFlow.');
-  }
-
-  configureCloudBackend(session.restUrl, `Bearer ${session.token}`, session.user);
-  try {
-    logSync('info', 'authentication', 'Verifying the new device token with GET /me.', { requestId });
-    await request<LinkFlowUser>('me');
-    logSync('success', 'authentication', 'The server accepted the new device token.', {
-      requestId,
-      user: session.user,
-      deviceId: session.deviceId,
-    });
-  } catch (error) {
-    window.linkflowConfig = undefined;
-    logSync('error', 'authentication', 'The new device token was refused during verification; backend configuration was cleared.', { requestId, error });
-    throw error;
-  }
-
-  if (isDesktopApp()) {
-    const { invoke } = await import('@tauri-apps/api/core');
-    logSync('info', 'authentication', 'Saving the accepted device session in Windows Credential Manager.', {
-      requestId,
-      restUrl: session.restUrl,
-      tokenPresent: true,
-      tokenLength: session.token.length,
-    });
-    await invoke('save_desktop_session', { restUrl: session.restUrl, token: session.token });
-    logSync('success', 'authentication', 'Desktop session saved in Windows Credential Manager.', { requestId });
-  }
-
-  return session.user;
-}
-
-export async function signInWithGoogle(siteUrl: string): Promise<void> {
-  const requestId = nextRequestId();
-  const origin = new URL(siteUrl);
-  if (origin.protocol !== 'https:') {
-    logSync('error', 'authentication', 'Google sign-in blocked because the site is not HTTPS.', { requestId, siteUrl });
-    throw new Error('LinkFlow requires an HTTPS WordPress address.');
-  }
-
-  const startUrl = new URL('/wp-json/linkflow/v1/desktop/google/start', origin).toString();
+  const startUrl = new URL('/auth/google/start?client=desktop', origin).toString();
   logSync('info', 'authentication', 'Google sign-in started; opening the system browser.', { requestId, startUrl });
 
   const { openUrl } = await import('@tauri-apps/plugin-opener');
@@ -253,6 +179,17 @@ export async function restoreDesktopSession(): Promise<boolean> {
     tokenPresent: Boolean(session.token),
     tokenLength: session.token.length,
   });
+  if (isRetiredServer(session.rest_url)) {
+    logSync('warning', 'authentication', 'The saved session points at the retired WordPress server; clearing it so the user signs in to the new server.', {
+      restUrl: session.rest_url,
+    });
+    try {
+      await invoke('clear_desktop_session');
+    } catch (error) {
+      logSync('error', 'authentication', 'Could not clear the retired session from Windows Credential Manager.', { error });
+    }
+    return false;
+  }
   configureCloudBackend(session.rest_url, `Bearer ${session.token}`);
 
   try {
@@ -277,7 +214,7 @@ export function hasCloudBackend(): boolean {
  */
 export async function signOutOfCloud(): Promise<void> {
   const requestId = nextRequestId();
-  logSync('info', 'authentication', 'Sign-out requested.', { requestId, environment: isDesktopApp() ? 'Tauri desktop' : 'WordPress hosted web app' });
+  logSync('info', 'authentication', 'Sign-out requested.', { requestId, environment: isDesktopApp() ? 'Tauri desktop' : 'Online web app' });
 
   if (hasCloudBackend()) {
     try {
@@ -306,11 +243,11 @@ export async function signOutOfCloud(): Promise<void> {
  * Sign out and return the caller to a clean, logged-out state.
  *
  * On the desktop app this just clears the local session (there is no
- * WordPress cookie to worry about). On the hosted web app, clearing
- * `window.linkflowConfig` alone would not end the WordPress session — the
+ * browser cookie to worry about). On the online web app, clearing
+ * `window.linkflowConfig` alone would not end the browser sign-in — the
  * next page load would just reconfigure the same backend from the still-valid
- * cookie — so it navigates to WordPress's own nonce-verified logout URL
- * instead, which properly clears the auth cookie server-side.
+ * cookie — so it navigates to the server's CSRF-protected logout link
+ * instead, which clears the sign-in cookie server-side.
  */
 export async function signOut(): Promise<void> {
   const logoutUrl = window.linkflowConfig?.logoutUrl;
@@ -344,8 +281,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     : config.authorization
       ? 'Authorization'
       : config.nonce
-        ? 'WordPress nonce/cookie'
-        : 'WordPress cookie';
+        ? 'Browser session + CSRF token'
+        : 'Browser cookie';
   const requestBody = typeof init.body === 'string'
     ? (() => { try { return JSON.parse(init.body); } catch { return init.body; } })()
     : init.body;

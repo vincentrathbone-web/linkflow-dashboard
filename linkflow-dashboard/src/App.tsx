@@ -231,7 +231,7 @@ export default function App() {
 
   useEffect(() => {
     logSync('info', 'lifecycle', 'LinkFlow application mounted.', {
-      environment: isDesktopApp() ? 'Tauri desktop' : 'WordPress hosted web app',
+      environment: isDesktopApp() ? 'Tauri desktop' : 'Online web app',
       location: window.location.href,
       online: navigator.onLine,
       cloudBackendPresentAtMount: hasCloudBackend(),
@@ -542,10 +542,8 @@ export default function App() {
     }
 
     // Apply the selected font pair: set the CSS variables the base layer
-    // reads, and load the matching Google Fonts stylesheet at runtime (the
-    // WordPress-hosted build never renders index.html's <head>, so a static
-    // <link> there can't be relied on — this works in both environments and
-    // for switching pairs mid-session).
+    // reads, and load the matching Google Fonts stylesheet at runtime (only
+    // the chosen pair is fetched, and pairs can be switched mid-session).
     const fontPair = getFontPair(theme.fontPairId);
     document.documentElement.style.setProperty('--font-heading', fontPair.heading);
     document.documentElement.style.setProperty('--font-body', fontPair.body);
@@ -594,7 +592,7 @@ export default function App() {
     });
   }, [panelLayout]);
 
-  // The hosted WordPress app uses cloud storage as the source of truth. Local storage
+  // The online web app uses cloud storage as the source of truth. Local storage
   // remains only as a fast offline cache and migration source for standalone/Tauri use.
   useEffect(() => {
     let isMounted = true;
@@ -602,7 +600,7 @@ export default function App() {
     if (!hasCloudBackend()) {
       logSync('warning', 'workspace', 'Initial cloud pull skipped because no cloud backend is configured.', {
         desktopSessionReady,
-        environment: isDesktopApp() ? 'Tauri desktop' : 'WordPress hosted web app',
+        environment: isDesktopApp() ? 'Tauri desktop' : 'Online web app',
       });
       setIsWorkspaceReady(true);
       return undefined;

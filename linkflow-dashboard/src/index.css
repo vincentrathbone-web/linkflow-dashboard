@@ -1,6 +1,7 @@
-/* LinkFlow is embedded in WordPress, where unlayered theme CSS otherwise wins
- * over Tailwind's layered utilities. Emit utilities as !important so the app
- * remains visually isolated inside its own root. */
+/* Utilities are emitted as !important. This began as isolation from WordPress
+ * theme CSS (the online version used to live inside a WordPress page); it is
+ * kept because index.css's own unlayered rules were written against it, and
+ * dropping it would change which rule wins in places across the app. */
 @import "tailwindcss" important;
 
 /* Tailwind v4 defaults dark: to prefers-color-scheme (media query). This app

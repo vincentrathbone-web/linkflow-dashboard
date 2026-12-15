@@ -1,87 +1,118 @@
 # LinkFlow handover
 
-Last updated: 2026-09-23
+Last updated: 2026-12-15
 
-This file is a status/pending/lessons digest, not a changelog — full per-release detail lives in
-[`linkflow-dashboard/README.md`](./linkflow-dashboard/README.md) (desktop) and
-[`wordpress-plugin/linkflow-dashboard/README.md`](./wordpress-plugin/linkflow-dashboard/README.md) (plugin).
+Status/pending/lessons digest for the next developer or agent. Client-facing notes are in
+[`Changelog.md`](./Changelog.md); per-release detail in [`linkflow-dashboard/README.md`](./linkflow-dashboard/README.md)
+(desktop) and [`server/README.md`](./server/README.md) (server: API, settings, go-live, release).
 
-## Status
+## Status (2026-12-15)
 
-- Desktop **0.1.24** / plugin **0.4.36** — both live (GitHub Release + `controll.co.za`). Link tile
-  titles/descriptions wrap to a second line instead of truncating (`line-clamp-2`, `leading-tight`,
-  `break-words`) and show the full text as a native tooltip on hover; fixes a same-day 0.4.35 regression
-  where the `--link-text-scale` font-size slider grew tile text off-center (`transform-origin: left
-  center` copied from the left-aligned heading-scale rule, wrong for these center-aligned labels — now
-  `transform-origin: center` for `.link-text-scale` only). **Not yet hands-on confirmed on desktop** —
-  the plugin side was confirmed live on the hosted page before the desktop build went out.
-- **0.1.24 shipped with a rotated updater signing key** (see Lessons below for the incident) — any
-  client on 0.1.23 or earlier needs one manual install of 0.1.24 before its auto-updater will detect
-  anything again. Confirmed via the update proxy: `current_version=0.1.23` → 200 with a valid 0.1.24
-  manifest signed under the new key.
-- Desktop **0.1.23** / plugin **0.4.34** (superseded by 0.1.24/0.4.36 above) — previously live. Added
-  Google avatar sync (`avatarUrl`, stored in user meta, no schema change) and a fade + bouncing
-  down-arrow overflow cue on resized Timesheet/To-Do widgets.
-- **Not yet hands-on confirmed:** the two 0.1.23 features above — code-complete, lint/build/PHP-lint
-  clean, installer opened for the user, but not watched running.
-- Everything through 0.1.22/0.4.33 is user-confirmed working: the Play/Pause/Stop timer (widget, main
-  panel, tray), the floating widget + tray icon, hold-to-stop, minimize-to-tray, the always-on-top
-  "what did you work on?" popup, the `panelLayout` upgrade self-heal, and the To-Do/Timesheet panels.
+- **The WordPress plugin is gone and has been replaced by a Go server (code done, not deployed).**
+  In December 2026 the plugin and its tables were found missing from controll.co.za — not in any
+  database on vmcloud1 nor in the pre-move dump of the 5 Nov 2026 move — so LinkFlow sign-in, sync
+  and updates have been broken since about early November. controll.co.za is now a static Astro site
+  on Cloudflare (WordPress only behind it for back-office paths). The owner chose (2026-12-15) a Go
+  app with its own SQLite database on vmcloud1 at `https://linkflow.controll.co.za`, Google-only
+  sign-in, reusing the Google OAuth client of project "Controll login WP MS and Google".
+- **Server 1.0.0** (`server/`): every route the apps use (see `server/README.md`), with tests
+  (`go test ./...` green). Smoke-tested locally on 2026-12-15 with the real online build: sign-in
+  page, app page with injected config and CSP (no console errors), onboarding skip → `POST
+  /workspace` 200, a new task stored server-side (version 3) and still there after reload, CORS
+  preflight from `http://tauri.localhost` 204, old Google start path redirect, and the update feed
+  against the **real** public GitHub release (manifest with signature for `current_version=0.1.23`,
+  download → 302 to GitHub). **Not yet tried against real Google** (needs the redirect URI and secret).
+- **Desktop 0.2.0** (versions bumped in all three files): Google-only sign-in screen (server address
+  under "Advanced", default `https://linkflow.controll.co.za`), saved sessions pointing at
+  `controll.co.za` are cleared at start-up, updater endpoint moved to the new server. `npm run
+  build:desktop` and `build:web` pass. **Not yet built as a signed installer, not tested hands-on.**
+- `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
+- The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
+  Until then every user's desktop app holds its own local copy: on first sign-in against the empty
+  new server that copy becomes the first cloud save (see "Go-live order" below).
 
-## Pending / next checks
+## Open tasks
 
-- Manually install 0.1.24 once (auto-update won't offer it to an existing 0.1.23 install — new signing
-  key, see Status above), then confirm the link-tile wrap/tooltip/scale fix looks right live in the
-  desktop app.
-- Confirm 0.1.23's Google avatar and widget-overflow-fade in the running app.
-- `npm run tauri:dev` hangs (Vite serves fine on :3000, but Rust/`cargo` never starts compiling, no
-  error) — undiagnosed. The signed-build path is reliable so this hasn't blocked a release; worth a
-  look if dev mode is needed again.
-- User wants signed installers copied to a root-level `dist/` after `tauri build`, instead of staying
-  buried at `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/{msi,nsis}/` — matching how
-  `package.ps1` already does this for the plugin ZIP. Not yet implemented.
-- YouVersion app key is registered but hasn't been reconfirmed live in Settings → LinkFlow recently.
+1. **Go-live on vmcloud1** — each step needs the owner's go-ahead; table with undo steps in
+   `server/README.md` → "Go-live on vmcloud1": Google redirect URI + secret (owner), Cloudflare DNS
+   `linkflow` A record (grey cloud), Hestia web domain + proxy templates + Let's Encrypt, app folder +
+   `.env`, systemd service, test.
+2. **Decide `ALLOWED_EMAILS`** (blank = any verified Google account may create a private workspace).
+3. **Desktop 0.2.0 signed release** after the server is live (steps in `server/README.md` →
+   "Desktop release"). Every existing install (0.1.24 or older) needs one manual install.
+4. If the old WordPress data is found: write a one-off import (old tables `wp_linkflow_workspaces`
+   etc., mapped to users by email) — not built yet.
+5. `npm run lint` reports 3 type errors that already exist on master (`App.tsx` spread of `any`,
+   `SortBoard.tsx` `key` prop) — looks like missing `@types/react`/`@types/react-dom` in
+   devDependencies; Vite builds are unaffected.
+6. Carried over: confirm 0.1.23's Google avatar and widget-overflow fade and 0.1.24's link-tile wrap
+   live; `npm run tauri:dev` hang (undiagnosed); copy signed installers to a root `dist/` after
+   `tauri build`; reconfirm the YouVersion key (now `YOUVERSION_APP_KEY` in the server `.env`).
+
+## How to build, test and release
+
+- Server: `cd server; go test ./...; go vet ./...`. Linux binary: `GOOS=linux GOARCH=amd64
+  CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o bin/linux/linkflow ./cmd/linkflow`.
+- Frontend: `cd linkflow-dashboard; npm ci; npm run lint; npm run build:web; npm run build:desktop`.
+- Desktop installer: `npx tauri build --target x86_64-pc-windows-msvc` with
+  `TAURI_SIGNING_PRIVATE_KEY` (the key text, not a path) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+  set (key kept outside this repo; see the private `Signing-keys` repository) → `gh release create`
+  with `*-setup.exe` + `*-setup.exe.sig` → `systemctl restart linkflow` → curl-check
+  `…/desktop/latest-release?current_version=<previous>` → 200.
+- Server update: copy the new binary and/or `dist-web/` to `/home/controll1/apps/linkflow/`,
+  `systemctl restart linkflow`.
+- Commit and push to `master` (direct commits, no PR — repo convention).
+
+## Go-live order (why it matters)
+
+Online first, then the desktop. Install 0.2.0 on the PC with the most complete data **first**: the
+new server has no workspaces, so the first device to sign in uploads its local copy; devices that
+sign in later receive the server copy and replace their local one.
+
+## Key decisions and why
+
+- **Go + SQLite on vmcloud1, not WordPress and not Cloudflare Worker + D1** (owner, 2026-12-15):
+  WordPress is overkill for a JSON store and its loss is what broke LinkFlow; the owner wants the
+  data on their own server. Same stack and deploy pattern as the support portal (support.controll.co.za).
+- **API paths kept as `/wp-json/linkflow/v1/…`** so the apps' request code, CORS headers and the
+  diagnostics console did not need to change.
+- **One Google redirect URI** (`/auth/google/callback`) for both apps; which app started it rides in
+  a short-lived HttpOnly cookie with state, nonce and the PKCE verifier.
+- **Online version auth = cookie + CSRF token sent as `X-WP-Nonce`** — the app already sent that
+  header for WordPress, so `linkflowApi.ts` needed no request-path change.
+- **No GitHub token**: the release repository is public, so the update feed reads the latest release
+  anonymously (10-minute cache keeps it far below GitHub's 60 requests/hour) and the download simply
+  redirects to GitHub. `GITHUB_TOKEN` remains possible should the repo go private.
+- **Validator ported line by line** from the plugin (limits, defaults, error codes, older-client
+  field fallbacks) so stored documents keep exactly the same shape. Dropped one WordPress quirk:
+  `sanitize_text_field` removing `%xx` sequences from text.
+- **Tailwind `important` kept** in `index.css` even though the WordPress isolation reason is gone:
+  removing it would change which rule wins across the app (see the cascade lesson below).
+- **Port 8099** (8097 = support portal, 8098 taken).
 
 ## Architecture — essentials not obvious from the code
 
 - Desktop is the primary, authoritative client: an 800ms-debounced `POST /workspace` is the real sync
-  path. The server does one cache-busted `GET` at startup only — no polling, no push. This is
+  path. The server is read once (cache-busted `GET`) at startup only — no polling, no push. This is
   deliberate (recovery/device-switch path), not a gap to fix. See `AGENTS.md`.
-- Auth: `POST /desktop/session` exchanges a WordPress login for a per-device token once; WordPress
-  stores only its SHA-256 hash; Tauri keeps the raw token in Windows Credential Manager. Requests use
-  `X-LinkFlow-Token`, not `Authorization` — shared hosts strip that header before PHP sees it.
-- `LINKFLOW_DASHBOARD_DB_VERSION` (schema) is independent of the plugin release version — most
-  releases, including all of 0.4.29-0.4.34, ship new workspace-document fields inside the existing
-  `longtext` JSON blob with zero schema change.
-- WordPress/Elementor CSS isolation bugs (hosted page only) never reproduce in local dev — no theme,
-  no Elementor, no admin bar. Verify live, or build a standalone static-HTML repro first; see
-  `block-elementor.md` for every isolation gotcha found so far.
-
-## Deployment order
-
-1. Bump versions — desktop: `package.json` + `Cargo.toml` + `tauri.conf.json` (all three); plugin: via
-   `package.ps1`.
-2. `npm run lint` / `cargo check` / both Vite build modes / PHP `php -l` on any changed PHP.
-3. Desktop: `npx tauri build --target x86_64-pc-windows-msvc` (force MSVC — a stray GNU toolchain
-   causes `dlltool.exe` failures) → `gh release create` (retry once if the permission classifier blocks
-   it) → clear the `linkflow_latest_github_release` transient → curl-verify the update proxy.
-4. Plugin, if PHP or shared-frontend code changed: `./package.ps1` → `scp` the ZIP to the server → `wp
-   plugin install <zip> --force` → verify `wp plugin list` (active/version), DB version, tables, and a
-   still-401ing `/workspace` unauthenticated. SSH access is a local `~/.ssh/config` alias (not checked
-   into this repo — see the maintainer's machine-specific notes); an older README mention of a `linkflow`
-   alias refers to a different machine/session. Server plugin path:
-   `<home>/public_html/wp-content/plugins/linkflow-dashboard`. WP-CLI is at `/usr/local/bin/wp`.
-5. Commit and push to `master` (direct commits, no PR — established repo convention).
-6. Update this file, both component READMEs, and root `README.md`.
+- Device tokens are stored only as SHA-256 hashes; the raw token lives in Windows Credential
+  Manager. Requests use `X-LinkFlow-Token`, not `Authorization`.
+- A save runs version check, write, revision insert and prune in one SQLite transaction on a single
+  connection, so two near-simultaneous saves cannot both win.
+- The server writes a `VACUUM INTO` copy of the database once a day to `data/backup/` (7 kept);
+  the host's file backup cannot safely copy a live SQLite file.
 
 ## Lessons learned (the ones worth remembering)
 
+- **A server dependency can vanish silently.** The plugin disappeared from WordPress without anyone
+  noticing for weeks, because the desktop app keeps working offline from its local cache. Watch
+  `/healthz` (and consider an uptime check) now that LinkFlow has its own server.
+- **Go's `ServeMux` refuses overlapping patterns** where neither is more specific (e.g. `GET /` and
+  a method-less `/wp-json/...` catch-all) — it panics at start-up. Register per-method catch-alls.
 - **Silent Tauri/Windows failures, no error anywhere:** a bare `data-tauri-drag-region` only matches an
   exact click target, not descendants — use `="deep"` for anything with child content. A missing window
   capability (e.g. `core:window:allow-start-dragging`) makes the JS call a silent no-op. `tauri build`
   reads `TAURI_SIGNING_PRIVATE_KEY`, not `_PATH` (only the separate `signer sign` CLI takes that one).
-  `wp_add_inline_script()` silently drops its payload on a `type="module"` tag — print runtime config
-  as a plain classic inline `<script>` instead.
 - **React/event races:** a `useCallback`-memoized handler's captured state can go stale mid-gesture when
   a fast async round-trip (e.g. an event-bus reply) updates that state before a trailing native event
   (e.g. `pointerup`) fires. Track "already resolved" in a ref — don't trust the closure's captured flag.
@@ -90,21 +121,15 @@ This file is a status/pending/lessons digest, not a changelog — full per-relea
   the true viewport or the host's chrome-aware frame. Tailwind v4 utilities live inside a `@layer`,
   which *reverses* `!important` priority — an unlayered override can't beat a layered `!important` no
   matter how specific its selector is.
-- **Ops:** the update proxy caches GitHub's latest-release lookup for 30 minutes — clear
-  `linkflow_latest_github_release` after publishing or a fresh release looks invisible. Never generate a
-  signing key without saving its password immediately — there's no recovery, only rotation (harmless
+- **Ops:** the update feed caches GitHub's latest release (10 minutes in the Go server; it was a
+  30-minute WordPress transient before) — restart the service after publishing or a fresh release
+  looks invisible. Never generate a signing key without saving its password immediately — there's no recovery, only rotation (harmless
   pre-release, breaks every installed client if done post-release). `keyring` needs the
   `windows-native` Cargo feature or it silently falls back to a non-persistent mock store.
 - **Process:** type-checking and a successful build have caught none of the bugs that actually shipped
   on this project — drag hit-testing, tray click routing, event-timing races, CSS isolation. Every one
   was found by the user running the real build by hand. Don't report a UI/interaction change as done
   until it's been exercised live.
-- **PowerShell encoding:** `package.ps1`'s version-bump step read `README.md` with `Get-Content -Raw`
-  and no explicit `-Encoding`. Windows PowerShell 5.1 defaults a BOM-less UTF-8 file to the system ANSI
-  codepage on that call, so every em dash/smart quote in the file got mangled into mojibake on write-back
-  the first time this was run in this environment (2026-09-23, packaging 0.4.35). Fixed by adding
-  `-Encoding UTF8` to every `Get-Content -Raw` call in the script. Always diff a script-touched doc file
-  before committing — a successful packaging run is not proof the file it rewrote is still intact.
 - **CSS transform-origin depends on alignment, not just element type:** `.link-text-scale`'s font-size
   slider (`index.css`) copied `transform-origin: left center` from the heading-scale rule without
   checking that headings are left-aligned and link tiles are center-aligned — scaling from the left edge
@@ -123,9 +148,7 @@ This file is a status/pending/lessons digest, not a changelog — full per-relea
 
 ```text
 LinkFlow Dashboard/
-├── linkflow-dashboard/                  React/Vite + Tauri source (src/, src-tauri/, dist/)
-├── wordpress-plugin/linkflow-dashboard/ Installable plugin source
-├── dist/                                Versioned WordPress plugin ZIPs
-├── package.ps1                          Plugin build/package script
-├── README.md / HANDOVER.md / AGENTS.md
+├── linkflow-dashboard/   React/Vite + Tauri source (src/, src-tauri/; build output dist/ and dist-web/)
+├── server/               Go server (cmd/, internal/, deploy/) — see server/README.md
+├── README.md / HANDOVER.md / AGENTS.md / CLAUDE.md / Changelog.md
 ```

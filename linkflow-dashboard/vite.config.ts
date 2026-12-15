@@ -4,16 +4,14 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(({ mode }) => {
+  // --mode desktop -> dist/ (the Tauri frontend); anything else -> dist-web/, the online
+  // version that the Go server (../server) serves from its WEB_DIR.
   const isDesktopBuild = mode === 'desktop';
   return {
     plugins: [react(), tailwindcss()],
     build: {
-      outDir: isDesktopBuild ? 'dist' : '../wordpress-plugin/linkflow-dashboard/build',
-      // The shared workspace is cloud-synced and Windows can temporarily pin the
-      // plugin's .vite directory. Retain hashed plugin assets and let the manifest
-      // select the current build instead of failing while deleting a pinned folder.
-      emptyOutDir: isDesktopBuild,
-      manifest: true,
+      outDir: isDesktopBuild ? 'dist' : 'dist-web',
+      emptyOutDir: true,
     },
     resolve: {
       alias: {

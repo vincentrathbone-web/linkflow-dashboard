@@ -98,10 +98,8 @@ export function getFontPair(id: string | undefined): FontPair {
 }
 
 /**
- * The WordPress-hosted build doesn't render index.html's <head> at all — the
- * plugin builds its own page shell from the Vite manifest — so a static
- * <link> tag there only ever helps the desktop app. Fonts must be loaded at
- * runtime so both environments (and mid-session font-pair switching) work.
+ * Fonts are loaded at runtime (only the chosen pair is fetched) so that
+ * switching font pairs mid-session works in both the desktop and online app.
  */
 export function buildGoogleFontsUrl(pair: FontPair): string {
   const families = pair.googleFontsParams.map((param) => `family=${param}`).join('&');

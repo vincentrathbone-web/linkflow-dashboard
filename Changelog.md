@@ -1,0 +1,14 @@
+# Changelog
+
+## 2026-12-15 14:00
+
+- New: LinkFlow has its own secure home at linkflow.controll.co.za.
+- New: Sign in to LinkFlow with your Google account.
+- New: Use LinkFlow online in any browser, same as desktop.
+- Improved: Your links, tasks and timesheets sync to your own server.
+- Improved: The app finds updates at the new address automatically.
+- Improved: Daily backups of everyone's saved workspaces.
+- Fixed: Sign-in, saving and updates stopped working since November.
+- Fixed: Old saved sign-ins no longer leave the app stuck.
+- Note: Install version 0.2.0 once by hand to reconnect.
+- Note: The new server switches on after a final check.

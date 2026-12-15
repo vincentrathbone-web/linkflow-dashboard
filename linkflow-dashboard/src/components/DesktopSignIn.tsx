@@ -1,13 +1,15 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { KeyRound, Link as LinkIcon, LockKeyhole } from 'lucide-react';
-import { completeGoogleSignIn, isDesktopApp, signInToCloud, signInWithGoogle } from '../lib/linkflowApi';
+import { useEffect, useState } from 'react';
+import { Link as LinkIcon, LockKeyhole } from 'lucide-react';
+import { completeGoogleSignIn, DEFAULT_SERVER_URL, isDesktopApp, signInWithGoogle } from '../lib/linkflowApi';
 import { logSync } from '../lib/syncDiagnostics';
 
 interface DesktopSignInProps {
   onSignedIn: () => void;
 }
 
-const SAVED_SITE_KEY = 'linkflow_cloud_site';
+// A new key on purpose: builds before 0.2.0 saved the retired WordPress address under
+// 'linkflow_cloud_site', which must not be reused.
+const SAVED_SERVER_KEY = 'linkflow_cloud_server';
 
 function GoogleLogo({ size = 18 }: { size?: number }) {
   return (
@@ -21,11 +23,8 @@ function GoogleLogo({ size = 18 }: { size?: number }) {
 }
 
 export function DesktopSignIn({ onSignedIn }: DesktopSignInProps) {
-  const [siteUrl, setSiteUrl] = useState(() => localStorage.getItem(SAVED_SITE_KEY) || 'https://controll.co.za');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [serverUrl, setServerUrl] = useState(() => localStorage.getItem(SAVED_SERVER_KEY) || DEFAULT_SERVER_URL);
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAwaitingGoogle, setIsAwaitingGoogle] = useState(false);
 
   useEffect(() => {
@@ -43,7 +42,6 @@ export function DesktopSignIn({ onSignedIn }: DesktopSignInProps) {
       try {
         await completeGoogleSignIn(callbackUrl);
         if (!cancelled) {
-          localStorage.setItem(SAVED_SITE_KEY, siteUrl.trim());
           onSignedIn();
         }
       } catch (reason) {
@@ -72,34 +70,19 @@ export function DesktopSignIn({ onSignedIn }: DesktopSignInProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      await signInToCloud(siteUrl.trim(), username.trim(), password);
-      localStorage.setItem(SAVED_SITE_KEY, siteUrl.trim());
-      setPassword('');
-      onSignedIn();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to sign in to LinkFlow.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
   async function startGoogleSignIn() {
     setError(null);
     try {
-      await signInWithGoogle(siteUrl.trim());
-      localStorage.setItem(SAVED_SITE_KEY, siteUrl.trim());
+      const address = serverUrl.trim() || DEFAULT_SERVER_URL;
+      await signInWithGoogle(address);
+      if (address === DEFAULT_SERVER_URL) localStorage.removeItem(SAVED_SERVER_KEY);
+      else localStorage.setItem(SAVED_SERVER_KEY, address);
+      setIsAwaitingGoogle(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to start Google sign-in.');
     }
   }
 
-  const isBusy = isSubmitting || isAwaitingGoogle;
 
   return (
     <main className="min-h-screen grid place-items-center bg-slate-950 p-6 text-slate-100">
@@ -109,36 +92,28 @@ export function DesktopSignIn({ onSignedIn }: DesktopSignInProps) {
           <div><h1 className="text-xl font-bold">LinkFlow</h1><p className="text-sm text-slate-400">Your private cloud workspace</p></div>
         </div>
 
-        <label className="block text-sm font-medium">WordPress site
-          <input className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-brand" type="url" value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://your-site.com" required />
-        </label>
-
         <button
           type="button"
           onClick={startGoogleSignIn}
-          disabled={isBusy}
-          className="mt-5 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-600 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-600 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
         >
           <GoogleLogo size={18} />
           {isAwaitingGoogle ? 'Waiting for Google sign-in in your browser…' : 'Continue with Google'}
         </button>
+        {isAwaitingGoogle && (
+          <p className="mt-3 text-center text-xs text-slate-400">Finish signing in in your browser, then come back here. Nothing happened? Click the button again.</p>
+        )}
 
-        <div className="my-6 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-500">
-          <span className="h-px flex-1 bg-slate-700" />or sign in with email<span className="h-px flex-1 bg-slate-700" />
-        </div>
+        {error && <p className="mt-5 rounded-xl border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-200">{error}</p>}
 
-        <form className="space-y-5" onSubmit={submit}>
-          <label className="block text-sm font-medium">Username or email
-            <input className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-brand" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
+        <details className="mt-6 text-sm text-slate-400">
+          <summary className="cursor-pointer select-none text-xs font-medium uppercase tracking-wide text-slate-500">Advanced</summary>
+          <label className="mt-3 block text-sm font-medium text-slate-300">LinkFlow server
+            <input className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-brand" type="url" value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} placeholder={DEFAULT_SERVER_URL} />
           </label>
-          <label className="block text-sm font-medium">WordPress password
-            <input className="mt-2 w-full rounded-xl border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-brand" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-          </label>
-          {error && <p className="rounded-xl border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-200">{error}</p>}
-          <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60" disabled={isBusy} type="submit"><KeyRound size={17} />{isSubmitting ? 'Signing in…' : 'Sign in'}</button>
-        </form>
+        </details>
 
-        <p className="mt-6 flex gap-2 text-xs leading-5 text-slate-400"><LockKeyhole className="mt-0.5 shrink-0" size={15} />Your password (or Google account) is used only to create a LinkFlow-only device token. The token is saved in Windows Credential Manager and can be revoked from LinkFlow without changing your WordPress password.</p>
+        <p className="mt-6 flex gap-2 text-xs leading-5 text-slate-400"><LockKeyhole className="mt-0.5 shrink-0" size={15} />Your Google account is used only to create a LinkFlow-only device token. The token is saved in Windows Credential Manager and can be revoked from LinkFlow at any time.</p>
       </section>
     </main>
   );

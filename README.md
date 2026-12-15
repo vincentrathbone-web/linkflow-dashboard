@@ -3,29 +3,28 @@
 # LinkFlow Dashboard
 
 **A private, cross-platform link workspace.**
-One account, one dataset, one interface — shared between a native Windows desktop app and an authenticated WordPress-hosted page.
+One account, one dataset, one interface — shared between a native Windows desktop app and an online version.
 
-[![Desktop](https://img.shields.io/badge/desktop-0.1.24-2563eb)](./linkflow-dashboard/README.md)
-[![Plugin](https://img.shields.io/badge/WordPress%20plugin-0.4.36-21759b?logo=wordpress&logoColor=white)](./wordpress-plugin/linkflow-dashboard/README.md)
+[![Desktop](https://img.shields.io/badge/desktop-0.2.0-2563eb)](./linkflow-dashboard/README.md)
+[![Server](https://img.shields.io/badge/server-1.0.0%20(Go)-00ADD8?logo=go&logoColor=white)](./server/README.md)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](#)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?logo=tauri&logoColor=white)](#)
-[![Private](https://img.shields.io/badge/repo-private-red)](#)
 
 </div>
 
 ---
 
-LinkFlow is a private link organizer — sections, collections, drag-to-sort, custom theming — plus a To-Do list and a timesheet with a Play/Pause/Stop clock, all synced to a single per-user cloud workspace. There are no public workspaces, no shared tabs, and no anonymous endpoints: every byte is scoped to an authenticated WordPress user.
+LinkFlow is a private link organizer — sections, collections, drag-to-sort, custom theming — plus a To-Do list and a timesheet with a Play/Pause/Stop clock, all synced to a single per-user cloud workspace. There are no public workspaces, no shared tabs, and no anonymous endpoints: every byte is scoped to a user signed in with Google.
 
 ## Why two clients, one app
 
 The React interface is written once and runs in two places:
 
-- **Windows desktop app** (Tauri v2) — the primary client. Signs in once with a WordPress username/password, then talks to the REST API directly over `X-LinkFlow-Token`. Never renders WordPress, the active theme, or Elementor.
-- **Hosted WordPress page** — the same interface, dropped in via a `[linkflow_dashboard]` shortcode, authenticated by the visitor's own WordPress session. Useful as a recovery/device-switch path.
+- **Windows desktop app** (Tauri v2) — the primary client. Signs in once with Google (in the system browser), then talks to the server's JSON API directly with a per-device token in `X-LinkFlow-Token`.
+- **Online version** at `https://linkflow.controll.co.za` — the same React build, served as static files by the server, signed in with Google in the browser. Useful as a recovery/device-switch path.
 
-WordPress owns identity, per-user storage, sanitization, and revision history for both. See [`HANDOVER.md`](./HANDOVER.md) for the full architectural history and every lesson learned building it.
+Until December 2026 a WordPress plugin on `controll.co.za` was the server. It disappeared from that site (found missing in December 2026, broken since about early November), and was replaced by a small Go app with its own SQLite database on the owner's server, vmcloud1 — see [`server/README.md`](./server/README.md) and [`HANDOVER.md`](./HANDOVER.md).
 
 ## Features
 
@@ -38,7 +37,7 @@ WordPress owns identity, per-user storage, sanitization, and revision history fo
 | **System tray control** | The same three-state control from the notification area, including a real press-and-hold-to-stop gesture, with "minimize to tray" on window close |
 | **Daily inspiration** | An optional quote or Bible-verse bubble, fetched and cached server-side — no client-side third-party calls |
 | **Virtual pet** | An optional animated cat that wanders the dashboard and can be picked up and dropped — pure SVG, no image assets |
-| **Auto-updates** | Signed releases via `@tauri-apps/plugin-updater`, proxied through the WordPress plugin so a private GitHub repo's releases stay reachable without exposing a token to the client |
+| **Auto-updates** | Signed releases via `@tauri-apps/plugin-updater`; the LinkFlow server reads the newest GitHub Release and hands the updater its manifest |
 
 ## Architecture
 
@@ -46,42 +45,54 @@ WordPress owns identity, per-user storage, sanitization, and revision history fo
 flowchart LR
     subgraph Clients
         Desktop["Windows Desktop App<br/>Tauri v2 + React 19"]
-        Hosted["Hosted WordPress Page<br/>same React bundle"]
+        Online["Online version<br/>same React bundle"]
     end
 
-    subgraph WP["WordPress Plugin"]
-        API["REST API<br/>/wp-json/linkflow/v1"]
-        DB[("Per-user workspace<br/>+ 20-revision history")]
-        Proxy["GitHub Releases proxy<br/>(keeps the token server-side)"]
+    subgraph Server["LinkFlow server (Go, vmcloud1)"]
+        API["JSON API<br/>/wp-json/linkflow/v1"]
+        DB[("SQLite: per-user workspace<br/>+ 20-revision history")]
+        Feed["Update feed"]
+        Static["Static files<br/>(online version)"]
     end
 
-    GH[("Private GitHub Releases")]
+    Google["Google sign-in"]
+    GH[("GitHub Releases<br/>(public)")]
 
     Desktop -- "X-LinkFlow-Token" --> API
-    Hosted -- "WP session / nonce" --> API
+    Online -- "session cookie + CSRF header" --> API
+    Online --> Static
     API --> DB
-    Desktop -- "checks for updates" --> Proxy
-    Proxy --> GH
+    Desktop -. "sign in via system browser" .-> Google
+    Online -. "sign in" .-> Google
+    Desktop -- "checks for updates" --> Feed
+    Feed --> GH
 ```
 
-Writes are debounced 800ms client-side, versioned server-side (`X-LinkFlow-Version`), and rejected with a 409 on a stale write — the desktop app is the authoritative, always-push client; the server is the recovery/device-switch path, not a live-sync backend.
+Writes are debounced 800ms client-side, versioned server-side (`X-LinkFlow-Version`), and rejected with a 409 on a stale write — the desktop app is the authoritative, always-push client; the server is the recovery/device-switch path, not a live-sync backend. (The API keeps the old `/wp-json/linkflow/v1/` paths so the apps' request code did not have to change.)
 
 ## Current releases
 
 | Component | Version | Status | Source |
 | --- | ---: | --- | --- |
-| Windows desktop app | **0.1.24** | Live (GitHub Release) | `linkflow-dashboard/src-tauri/` |
-| WordPress plugin | **0.4.36** | Live on `controll.co.za` | `wordpress-plugin/linkflow-dashboard/` |
+| Windows desktop app | **0.2.0** | Built from source; signed release waits for the server go-live | `linkflow-dashboard/src-tauri/` |
+| LinkFlow server | **1.0.0** | Code and tests done; go-live on vmcloud1 waits for the owner's go-ahead | `server/` |
+| Online version | (desktop's React build) | Served by the server once live | `linkflow-dashboard/src/` |
 
-Each component keeps its own changelog — see their READMEs, linked below.
+Desktop 0.1.24 and older talk to the retired WordPress plugin and no longer sign in or sync; they need one manual install of 0.2.0.
 
 ## Getting started
 
 ```powershell
 cd linkflow-dashboard
-npm install
-npm run lint            # tsc --noEmit — the only "test" in this repo
+npm ci
+npm run lint            # tsc --noEmit
 npm run tauri:dev       # desktop dev shell
+npm run build:web       # online version -> dist-web/
+```
+
+```powershell
+cd server
+go test ./...           # the server's test suite
 ```
 
 Build a signed Windows installer:
@@ -90,37 +101,30 @@ Build a signed Windows installer:
 npx tauri build --target x86_64-pc-windows-msvc
 ```
 
-Package a WordPress release ZIP (from the workspace root):
-
-```powershell
-.\package.ps1
-```
-
-`package.ps1` bumps the plugin's patch version, rewrites it everywhere it needs to appear, builds the frontend assets, and writes a validated `dist/linkflow-dashboard-vX.Y.Z.zip` — see [`AGENTS.md`](./AGENTS.md) for the release contract it enforces.
+Deploying the server and releasing the desktop app: [`server/README.md`](./server/README.md).
 
 ## Documentation
 
 | Doc | What's in it |
 | --- | --- |
-| [`HANDOVER.md`](./HANDOVER.md) | The full project history — every feature, every bug, every lesson learned, in detail |
+| [`HANDOVER.md`](./HANDOVER.md) | Current state, how to build/test/release, decisions, lessons learned, open tasks |
+| [`Changelog.md`](./Changelog.md) | Client-facing release notes |
 | [`AGENTS.md`](./AGENTS.md) | Binding product/release rules (private-only, versioning discipline, deployment order) |
 | [`linkflow-dashboard/README.md`](./linkflow-dashboard/README.md) | Desktop client changelog and architecture |
-| [`wordpress-plugin/linkflow-dashboard/README.md`](./wordpress-plugin/linkflow-dashboard/README.md) | Plugin changelog, REST API, and workspace schema |
-| [`block-elementor.md`](./block-elementor.md) | A project-agnostic guide to embedding any JS app inside a WordPress/Elementor page cleanly |
+| [`server/README.md`](./server/README.md) | Server API, settings, tests, go-live and desktop release steps |
+
+The retired WordPress plugin (`wordpress-plugin/`), its packaging script (`package.ps1`) and the WordPress/Elementor embedding notes (`block-elementor.md`) were removed in December 2026; they remain in git history.
 
 ## Release discipline
 
 Every release updates the applicable version declarations and documentation:
 
-- `README.md` (this file)
-- `linkflow-dashboard/README.md`
-- `wordpress-plugin/linkflow-dashboard/README.md`
-- `HANDOVER.md`
+- `README.md` (this file), `Changelog.md`, `HANDOVER.md`
+- `linkflow-dashboard/README.md` and/or `server/README.md`
 - `AGENTS.md`, when a product boundary or release process changes
-- `block-elementor.md`, when a new general WordPress/Elementor-embedding lesson is learned
 
 <div align="center">
 
-Private repository — no public workspaces, shared tabs, or anonymous endpoints.
+Private by design — no public workspaces, shared tabs, or anonymous endpoints.
 
 </div>

@@ -1,8 +1,8 @@
 # LinkFlow desktop client
 
-LinkFlow is a private, Windows desktop link workspace. Its React interface is packaged with Tauri and connects directly to the LinkFlow WordPress plugin API; it never renders the WordPress theme or Elementor.
+LinkFlow is a private, Windows desktop link workspace. Its React interface is packaged with Tauri and talks directly to the LinkFlow server's JSON API (a Go app at `https://linkflow.controll.co.za`, see [`../server/README.md`](../server/README.md)). The same React build is also served by that server as the online version.
 
-Current desktop version: **0.1.24**. Requires WordPress plugin **0.4.34 or later** for the Google account avatar to sync (older plugin versions just fall back to initials); **0.4.13 or later** for Google sign-in and desktop-initiated sign-out to work at all. Plugin 0.4.26+ additionally required for the account dropdown to show the signed-in user's email (degrades gracefully to just the display name against older plugin versions).
+Current desktop version: **0.2.0** (needs LinkFlow server 1.0.0). Versions up to 0.1.24 talk to the retired WordPress plugin on `controll.co.za` and can no longer sign in, sync or update themselves; they need one manual install of 0.2.0.
 
 **0.1.24 (2026-09-23):** Link tile titles/descriptions now wrap onto a second line instead of truncating to one (`line-clamp-2`, `leading-tight`, `break-words`), and show the full text as a native tooltip on hover — shared `LinkTile.tsx`/`index.css` change, so it also shipped in plugin 0.4.35 for the hosted page a day earlier. Also fixes a same-day regression from 0.4.35: the `--link-text-scale` font-size slider grew tile text off-center because `.link-text-scale` inherited `transform-origin: left center` from the (left-aligned) heading-scale rule — wrong for these center-aligned labels. Now `transform-origin: center` for `.link-text-scale` only.
 
@@ -39,13 +39,15 @@ npm install
 npm run tauri:dev
 ```
 
-`npm run dev` continues to run the browser-only Vite interface. `npm run build` produces WordPress-plugin assets; `npm run build:desktop` produces the desktop web bundle. These outputs are intentionally separate.
+`npm run dev` continues to run the browser-only Vite interface. `npm run build:web` (also `npm run build`) produces the online version in `dist-web/`, which the Go server serves from its `WEB_DIR`; `npm run build:desktop` produces the desktop web bundle in `dist/`. These outputs are intentionally separate.
 
 ## Sign in
 
-At first launch, enter the HTTPS WordPress address and your usual WordPress username/email and password. The LinkFlow plugin exchanges this once for a LinkFlow-only, per-device bearer token.
+At first launch, click **Continue with Google**. The app opens Google sign-in in the system browser (Google blocks sign-in inside embedded WebViews); when it is done the server hands a LinkFlow-only, per-device token back to the app through the `linkflow://auth-callback` link. The server address defaults to `https://linkflow.controll.co.za` and can be changed under **Advanced** on the sign-in screen (saved under the localStorage key `linkflow_cloud_server`).
 
-The WordPress password is never stored. The device token is kept in Windows Credential Manager, and the plugin stores only its one-way hash. It can be revoked without changing the user's WordPress password. LinkFlow uses it only for the authenticated `/wp-json/linkflow/v1/` endpoints, which store each user's workspace separately.
+The token is kept in Windows Credential Manager, and the server stores only its one-way hash. It can be revoked from LinkFlow (sign out) at any time. Username/password sign-in was removed in 0.2.0 together with WordPress.
+
+A session saved by 0.1.24 or older points at the retired `controll.co.za` address; 0.2.0 clears it at start-up and shows the sign-in screen.
 
 ## Cloud synchronization
 
@@ -55,7 +57,9 @@ Version 0.1.2 contains a temporary on-screen synchronization console that remain
 
 The current downward path performs a cache-busted `GET /workspace` during initialization. Continuous polling or a server-push transport is not active yet; the diagnostic console states this explicitly so the next synchronization implementation can be based on observed server behavior.
 
-The app does not rely on the WordPress page, Elementor, browser cookies, or a continuously running local server.
+The desktop app does not rely on the online version, browser cookies, or a continuously running local server.
+
+On the first sign-in against a server that has no workspace for the user yet (for example the new Go server in December 2026), the server answers `workspace: null, version: 0` and the app's local copy becomes the first cloud save. A device that signs in later receives the server copy instead.
 
 ## Windows release
 
@@ -63,12 +67,21 @@ The app does not rely on the WordPress page, Elementor, browser cookies, or a co
 npm run tauri:build
 ```
 
-For the MSVC x64 build used by this project, Tauri places the installers under `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\`. The WordPress plugin must be installed and current on the chosen site before a desktop user signs in.
+For the MSVC x64 build used by this project (`npx tauri build --target x86_64-pc-windows-msvc`), Tauri places the installers under `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\`. The updater checks `https://linkflow.controll.co.za/wp-json/linkflow/v1/desktop/latest-release` (since 0.2.0); the full release steps are in [`../server/README.md`](../server/README.md#desktop-release-020-and-later).
 
 ## Version history
 
-This is the canonical desktop changelog. The WordPress plugin keeps its own in
-[`wordpress-plugin/linkflow-dashboard/README.md`](../wordpress-plugin/linkflow-dashboard/README.md).
+This is the canonical desktop changelog. Entries before 0.2.0 refer to the WordPress plugin, which was retired in December 2026 (its README remains in git history).
+
+### Version 0.2.0 (2026-12-15, with LinkFlow server 1.0.0)
+
+- The server moved from the WordPress plugin on `controll.co.za` (gone since about early November 2026) to a Go app on vmcloud1 at `https://linkflow.controll.co.za`. The API paths are unchanged, so only sign-in, the default address and the updater address changed in the app.
+- Sign-in is Google only: the username/password form and the "WordPress site" field are gone; the server address sits under **Advanced** and defaults to the new server (new localStorage key `linkflow_cloud_server`, so the old saved `controll.co.za` address is ignored).
+- Desktop Google sign-in now starts at `/auth/google/start?client=desktop` (the server still redirects the old `/wp-json/linkflow/v1/desktop/google/start` path).
+- A saved session that points at `controll.co.za` is cleared at start-up, so the sign-in screen appears instead of a broken session.
+- The updater endpoint in `tauri.conf.json` is now the new server. Installs on 0.1.24 or older need one manual install of 0.2.0.
+- Build modes: `--mode desktop` → `dist/`, anything else → `dist-web/` (the online version); the WordPress plugin build output and its pinned-`.vite` workaround are gone.
+- **Not yet built as a signed installer or tested hands-on**: waits for the server go-live (see `../server/README.md`).
 
 ### Version 0.1.23 (2026-08-19, with plugin 0.4.34)
 
