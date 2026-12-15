@@ -1,6 +1,6 @@
 # LinkFlow handover
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 Status/pending/lessons digest for the next developer or agent. Client-facing notes are in
 [`Changelog.md`](./Changelog.md); per-release detail in [`linkflow-dashboard/README.md`](./linkflow-dashboard/README.md)
@@ -29,6 +29,8 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   + `.sig`) with a **new updater key** (ID `8F8F5B8717C396B8`; the 2026-09-23 key could not be
   found anywhere, and 0.2.0 needs a manual install anyway, so the owner chose a new key). Published as GitHub release
   `v0.2.0`. **Not tested hands-on yet.**
+- **Desktop 0.2.1** (2026-12-16): fixes a false "could not authenticate" error on the sign-in screen
+  after sign-out. GitHub release `v0.2.1`; 0.2.0 installs update themselves to it.
 - `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
 - The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
@@ -62,8 +64,6 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 
 ## Open tasks
 
-0. **Release the sign-out fix** (committed after 0.2.0, not in a build yet): bump to 0.2.1 in all three
-   version files, signed build, GitHub release, restart the service, check the feed.
 1. **First desktop sign-in overwrites local data with the server copy** (see the empty workspace
    above). Consider an app guard before or after 0.2.0: do not push an empty first save, and/or
    ask before replacing a non-empty local workspace with a server copy. Restore point: the backups

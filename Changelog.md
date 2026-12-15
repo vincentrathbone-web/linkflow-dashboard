@@ -3,6 +3,7 @@
 ## 2026-12-16 00:10
 
 - Fixed: Signing out no longer shows a false sign-in error.
+- New: Version 0.2.1 arrives as an automatic update.
 
 ## 2026-12-15 23:40
 
