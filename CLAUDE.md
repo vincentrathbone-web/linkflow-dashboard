@@ -32,11 +32,13 @@ npm run build:desktop # -> linkflow-dashboard/dist/ (Tauri frontend)
 npm run tauri:dev     # dev shell; runs `npm run dev` on port 3000 first
 ```
 
-Windows production installer — must use Tauri's packager, and must force the MSVC target on this workstation (an inherited GNU toolchain causes `dlltool.exe` failures):
+Windows production installer — must use Tauri's packager, and must force the MSVC target **and** the MSVC toolchain on this workstation (the default GNU toolchain makes `windres`/`dlltool.exe` fail):
 
 ```bash
-npx tauri build --target x86_64-pc-windows-msvc
+RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc npx tauri build --target x86_64-pc-windows-msvc
 ```
+
+Signing key: `~/.tauri-keys/linkflow-updater.key` (+ `.pub`, password in `~/.tauri-keys/linkflow-updater.password.txt`; backed up in the private `Signing-keys` repo, `LinkFlow/windows-updater/`).
 
 Output lands in `linkflow-dashboard/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/`. Server deploy and desktop release steps: `server/README.md`.
 

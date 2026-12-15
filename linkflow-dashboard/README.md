@@ -67,7 +67,7 @@ On the first sign-in against a server that has no workspace for the user yet (fo
 npm run tauri:build
 ```
 
-For the MSVC x64 build used by this project (`npx tauri build --target x86_64-pc-windows-msvc`), Tauri places the installers under `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\`. The updater checks `https://linkflow.controll.co.za/wp-json/linkflow/v1/desktop/latest-release` (since 0.2.0); the full release steps are in [`../server/README.md`](../server/README.md#desktop-release-020-and-later).
+For the MSVC x64 build used by this project (`RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc npx tauri build --target x86_64-pc-windows-msvc`), Tauri places the installers under `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\`. The updater checks `https://linkflow.controll.co.za/wp-json/linkflow/v1/desktop/latest-release` (since 0.2.0); the full release steps are in [`../server/README.md`](../server/README.md#desktop-release-020-and-later).
 
 ## Version history
 
@@ -81,7 +81,8 @@ This is the canonical desktop changelog. Entries before 0.2.0 refer to the WordP
 - A saved session that points at `controll.co.za` is cleared at start-up, so the sign-in screen appears instead of a broken session.
 - The updater endpoint in `tauri.conf.json` is now the new server. Installs on 0.1.24 or older need one manual install of 0.2.0.
 - Build modes: `--mode desktop` → `dist/`, anything else → `dist-web/` (the online version); the WordPress plugin build output and its pinned-`.vite` workaround are gone.
-- **Not yet built as a signed installer or tested hands-on**: waits for the server go-live (see `../server/README.md`).
+- New updater signing key (ID `8F8F5B8717C396B8`, `pubkey` in `tauri.conf.json`): the previous key was lost. Harmless here, since every install needs a manual install of 0.2.0 anyway.
+- Built signed on 2026-12-15 (`RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc`, see `../CLAUDE.md`). **Not yet tested hands-on.**
 
 ### Version 0.1.23 (2026-08-19, with plugin 0.4.34)
 

@@ -152,9 +152,9 @@ install needs one manual install of 0.2.0**; later versions update themselves ag
 
 1. Server live and Google sign-in working in the online app.
 2. Set `TAURI_SIGNING_PRIVATE_KEY` (the key itself, not a path) and
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from the updater key rotated on 2026-09-23 (kept outside
-   this repository; see the `Signing-keys` repository).
-3. `cd linkflow-dashboard; npx tauri build --target x86_64-pc-windows-msvc` → installers under
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` from `~/.tauri-keys/linkflow-updater.key` (+ `.pub`, password in `~/.tauri-keys/linkflow-updater.password.txt`; backed up in the private `Signing-keys` repo, `LinkFlow/windows-updater/`). The 0.2.0 key is new (ID
+   `8F8F5B8717C396B8`); the earlier key was lost.
+3. `cd linkflow-dashboard; RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc npx tauri build --target x86_64-pc-windows-msvc` → installers under
    `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/` (`nsis/*-setup.exe` and `.sig`).
 4. Install it over 0.1.24 on the PC with the most up-to-date data **first**: the old saved session
    (pointing at controll.co.za) is cleared, the user signs in with Google, and because the new server

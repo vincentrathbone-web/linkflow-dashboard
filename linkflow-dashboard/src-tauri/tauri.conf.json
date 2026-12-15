@@ -53,7 +53,7 @@
       }
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI3Q0E0MENGRjcyQ0Q5MzMKUldRejJTejN6MERLdDJSRVlLWkJYSlAvVWl6NndkOGM1VHo1bktDaURiTUFDcERUQ3puOUcwWFIK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhGOEY1Qjg3MTdDMzk2QjgKUldTNGxzTVhoMXVQai9WU1RGZGlSdjlscXY2UlVFcmJpbld2YWZjMjZaeWxVVVdTUjBQcEFObzIK",
       "endpoints": [
         "https://linkflow.controll.co.za/wp-json/linkflow/v1/desktop/latest-release?current_version={{current_version}}"
       ]

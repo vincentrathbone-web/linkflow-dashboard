@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 23:40
+
+- New: Version 0.2.0 desktop installer is built and signed.
+- Improved: Updates are now signed with a new, safely stored key.
+- Fixed: The Windows build no longer fails on this PC.
+
 ## 2026-12-15 14:00
 
 - New: LinkFlow has its own secure home at linkflow.controll.co.za.

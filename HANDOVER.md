@@ -25,7 +25,10 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 - **Desktop 0.2.0** (versions bumped in all three files): Google-only sign-in screen (server address
   under "Advanced", default `https://linkflow.controll.co.za`), saved sessions pointing at
   `controll.co.za` are cleared at start-up, updater endpoint moved to the new server. `npm run
-  build:desktop` and `build:web` pass. **Not yet built as a signed installer, not tested hands-on.**
+  build:desktop` and `build:web` pass. Signed installer built 2026-12-15 (`LinkFlow_0.2.0_x64-setup.exe`
+  + `.sig`) with a **new updater key** (ID `8F8F5B8717C396B8`; the 2026-09-23 key could not be
+  found anywhere, and 0.2.0 needs a manual install anyway, so the owner chose a new key). **Not
+  tested hands-on yet.**
 - `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
 - The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
@@ -82,7 +85,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 - Frontend: `cd linkflow-dashboard; npm ci; npm run lint; npm run build:web; npm run build:desktop`.
 - Desktop installer: `npx tauri build --target x86_64-pc-windows-msvc` with
   `TAURI_SIGNING_PRIVATE_KEY` (the key text, not a path) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-  set (key kept outside this repo; see the private `Signing-keys` repository) → `gh release create`
+  set from `~/.tauri-keys/linkflow-updater.key` (+ `.pub`, password in `~/.tauri-keys/linkflow-updater.password.txt`; backed up in the private `Signing-keys` repo, `LinkFlow/windows-updater/`), and `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc` → `gh release create`
   with `*-setup.exe` + `*-setup.exe.sig` → `systemctl restart linkflow` → curl-check
   `…/desktop/latest-release?current_version=<previous>` → 200.
 - Server update: copy the new binary and/or `dist-web/` to `/home/controll1/apps/linkflow/`,
@@ -166,9 +169,13 @@ sign in later receive the server copy and replace their local one.
   case flagged above, since v0.1.23 had already shipped signed with it. Generated a fresh keypair
   (`tauri signer generate`), updated the embedded `pubkey` in `tauri.conf.json`, and shipped 0.1.24
   signed with the new key. Net effect: any client on 0.1.23 or earlier needs one manual install; every
-  release after that auto-updates normally again. The new private key and its password are saved on the
-  maintainer's machine outside this repo (see the machine-local dev-environment notes) — never in a
-  committed file, per `.gitignore`'s `*.key` rule.
+  release after that auto-updates normally again. **That key was then lost too** (not on the PC nor in
+  `Signing-keys` on 2026-12-15), so 0.2.0 ships with a third key, this time backed up in the private
+  `Signing-keys` repo straight away (owner's global rule). Never in a committed file of this repo.
+- **Windows build needs the MSVC *toolchain*, not just the MSVC target:** the default rustup toolchain
+  on this PC is `stable-x86_64-pc-windows-gnu`, so build scripts run as GNU binaries and
+  `embed-resource` calls GNU `windres`, which fails on the spaces in `D:\VS Code\LinkFlow Dashboard`
+  ("windres: preprocessing failed"). Set `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc` for the build.
 
 ## Repository layout
 
