@@ -8,7 +8,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 
 ## Status (2026-12-15)
 
-- **The WordPress plugin is gone and has been replaced by a Go server (live since 2026-12-15; Google sign-in waits for the secret).**
+- **The WordPress plugin is gone and has been replaced by a Go server (live since 2026-12-15, Google sign-in working).**
   In December 2026 the plugin and its tables were found missing from controll.co.za — not in any
   database on vmcloud1 nor in the pre-move dump of the 5 Nov 2026 move — so LinkFlow sign-in, sync
   and updates have been broken since about early November. controll.co.za is now a static Astro site
@@ -21,7 +21,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   /workspace` 200, a new task stored server-side (version 3) and still there after reload, CORS
   preflight from `http://tauri.localhost` 204, old Google start path redirect, and the update feed
   against the **real** public GitHub release (manifest with signature for `current_version=0.1.23`,
-  download → 302 to GitHub). **Not yet tried against real Google** (needs the redirect URI and secret).
+  download → 302 to GitHub). Real Google sign-in on the live server tested OK on 2026-12-15 (online version).
 - **Desktop 0.2.0** (versions bumped in all three files): Google-only sign-in screen (server address
   under "Advanced", default `https://linkflow.controll.co.za`), saved sessions pointing at
   `controll.co.za` are cleared at start-up, updater endpoint moved to the new server. `npm run
@@ -41,19 +41,28 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
     Undo: `v-delete-web-domain controll1 linkflow.controll.co.za`, remove the two templates.
   - App: `/home/controll1/apps/linkflow` (controll1, 750): `linkflow`, `web/` (online build),
     `data/`, `.env` (600; `GOOGLE_CLIENT_ID` copied from the support portal's `.env`, same OAuth
-    client; secret still blank). Secret script at `/root/linkflow-set-secret.sh` (the support
+    client). `GOOGLE_CLIENT_SECRET` copied server-side from the support portal's `.env` on
+    2026-12-15 (owner's choice; never shown in chat) — both apps share one OAuth client, so rotating
+    that secret means updating both `.env` files. Secret script at `/root/linkflow-set-secret.sh` (the support
     portal's `/root/set-secret.sh` is a different script — do not mix them up).
   - Service `linkflow` enabled and running: `/healthz` ok, `/` 200 (sign-in page), `/workspace`
-    401 unauthenticated, update feed 200 for `current_version=0.1.23`. Log says Google sign-in is
-    off until the secret is set. Undo: `systemctl disable --now linkflow`, remove the unit and folder.
+    401 unauthenticated, update feed 200 for `current_version=0.1.23`. Undo: `systemctl disable --now linkflow`, remove the unit and folder.
+  - Google (2026-12-15, with the owner in the browser): redirect URIs
+    `https://linkflow.controll.co.za/auth/google/callback` and `http://localhost:8099/auth/google/callback`
+    added to "Web client 1" (the old `controll.co.za/wp-json/.../desktop/google/callback` URI is still
+    listed; harmless, can be removed later). Online sign-in tested: Google account chooser → app
+    loaded, `/me` 200.
+  - **The test sign-in saved an EMPTY workspace** for the owner's account (version 1, no links): a
+    fresh browser with no local data and a null server workspace pushes its empty state as the first
+    save. A desktop app that signs in afterwards **loads the server copy and replaces its local
+    links**. The owner chose to keep it: users were asked to back up their workspaces locally first.
 
 ## Open tasks
 
-1. **Owner: Google** — add `https://linkflow.controll.co.za/auth/google/callback` (and
-   `http://localhost:8099/auth/google/callback`) as Authorized redirect URIs on the OAuth client in
-   project "Controll login WP MS and Google"; create or reuse a client secret and set it on vmcloud1
-   as root: `bash /root/linkflow-set-secret.sh GOOGLE_CLIENT_SECRET`, then
-   `systemctl restart linkflow`. Then test online sign-in at https://linkflow.controll.co.za.
+1. **First desktop sign-in overwrites local data with the server copy** (see the empty workspace
+   above). Consider an app guard before or after 0.2.0: do not push an empty first save, and/or
+   ask before replacing a non-empty local workspace with a server copy. Restore point: the backups
+   users made, or revisions via `/workspace/revisions`.
 2. **Decide `ALLOWED_EMAILS`** (blank = any verified Google account may create a private workspace).
 3. **Desktop 0.2.0 signed release** after the server is live (steps in `server/README.md` →
    "Desktop release"). Every existing install (0.1.24 or older) needs one manual install.

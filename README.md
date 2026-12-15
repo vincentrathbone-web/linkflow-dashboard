@@ -75,7 +75,7 @@ Writes are debounced 800ms client-side, versioned server-side (`X-LinkFlow-Versi
 | Component | Version | Status | Source |
 | --- | ---: | --- | --- |
 | Windows desktop app | **0.2.0** | Built from source; signed release waits for the server go-live | `linkflow-dashboard/src-tauri/` |
-| LinkFlow server | **1.0.0** | Live on vmcloud1 since 2026-12-15; Google sign-in waits for the client secret | `server/` |
+| LinkFlow server | **1.0.0** | Live on vmcloud1 since 2026-12-15, Google sign-in working | `server/` |
 | Online version | (desktop's React build) | Served by the server once live | `linkflow-dashboard/src/` |
 
 Desktop 0.1.24 and older talk to the retired WordPress plugin and no longer sign in or sync; they need one manual install of 0.2.0.

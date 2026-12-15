@@ -11,4 +11,4 @@
 - Fixed: Sign-in, saving and updates stopped working since November.
 - Fixed: Old saved sign-ins no longer leave the app stuck.
 - Note: Install version 0.2.0 once by hand to reconnect.
-- Note: The new server is on; Google sign-in comes next.
+- Note: The new server is on and Google sign-in works.
