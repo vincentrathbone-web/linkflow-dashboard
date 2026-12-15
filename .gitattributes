@@ -1,0 +1,5 @@
+# Files that run or are read on the Linux server must keep LF line endings.
+*.sh text eol=lf
+server/deploy/** text eol=lf
+*.go text eol=lf
+*.sql text eol=lf
