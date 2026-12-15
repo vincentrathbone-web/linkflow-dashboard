@@ -62,6 +62,8 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 
 ## Open tasks
 
+0. **Release the sign-out fix** (committed after 0.2.0, not in a build yet): bump to 0.2.1 in all three
+   version files, signed build, GitHub release, restart the service, check the feed.
 1. **First desktop sign-in overwrites local data with the server copy** (see the empty workspace
    above). Consider an app guard before or after 0.2.0: do not push an empty first save, and/or
    ask before replacing a non-empty local workspace with a server copy. Restore point: the backups
@@ -174,6 +176,9 @@ sign in later receive the server copy and replace their local one.
   release after that auto-updates normally again. **That key was then lost too** (not on the PC nor in
   `Signing-keys` on 2026-12-15), so 0.2.0 ships with a third key, this time backed up in the private
   `Signing-keys` repo straight away (owner's global rule). Never in a committed file of this repo.
+- **Deep links are sticky:** `@tauri-apps/plugin-deep-link`'s `getCurrent()` returns the last link the
+  app received for as long as it runs, not just the launch link. Anything that reads it on mount must
+  ignore links it already handled (see `DesktopSignIn.tsx`).
 - **Windows build needs the MSVC *toolchain*, not just the MSVC target:** the default rustup toolchain
   on this PC is `stable-x86_64-pc-windows-gnu`, so build scripts run as GNU binaries and
   `embed-resource` calls GNU `windres`, which fails on the spaces in `D:\VS Code\LinkFlow Dashboard`

@@ -73,6 +73,10 @@ For the MSVC x64 build used by this project (`RUSTUP_TOOLCHAIN=stable-x86_64-pc-
 
 This is the canonical desktop changelog. Entries before 0.2.0 refer to the WordPress plugin, which was retired in December 2026 (its README remains in git history).
 
+### Unreleased (next desktop version)
+
+- Fixed: after signing out, the sign-in screen showed "LinkFlow could not authenticate this request." The deep-link plugin's `getCurrent()` keeps returning the last `linkflow://auth-callback` link, so the remounted `DesktopSignIn` replayed it with the just-revoked token. Each callback link is now handled once per app run (kept in memory only).
+
 ### Version 0.2.0 (2026-12-15, with LinkFlow server 1.0.0)
 
 - The server moved from the WordPress plugin on `controll.co.za` (gone since about early November 2026) to a Go app on vmcloud1 at `https://linkflow.controll.co.za`. The API paths are unchanged, so only sign-in, the default address and the updater address changed in the app.

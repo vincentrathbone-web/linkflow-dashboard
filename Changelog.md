@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16 00:10
+
+- Fixed: Signing out no longer shows a false sign-in error.
+
 ## 2026-12-15 23:40
 
 - New: Version 0.2.0 desktop app is available to download.

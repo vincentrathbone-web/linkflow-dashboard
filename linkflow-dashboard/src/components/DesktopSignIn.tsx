@@ -11,6 +11,12 @@ interface DesktopSignInProps {
 // 'linkflow_cloud_site', which must not be reused.
 const SAVED_SERVER_KEY = 'linkflow_cloud_server';
 
+// Each linkflow://auth-callback link carries a one-time device token. The deep-link plugin's
+// getCurrent() keeps returning the last link the app received, so after a sign-out the
+// remounted sign-in screen would replay it and fail with the now-revoked token. Kept in
+// memory only (never stored), and lives as long as the app window does.
+const handledCallbackUrls = new Set<string>();
+
 function GoogleLogo({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
@@ -36,6 +42,11 @@ export function DesktopSignIn({ onSignedIn }: DesktopSignInProps) {
     async function handleCallbackUrls(urls: string[]) {
       const callbackUrl = urls.find((url) => url.startsWith('linkflow://auth-callback'));
       if (!callbackUrl || cancelled) return;
+      if (handledCallbackUrls.has(callbackUrl)) {
+        logSync('debug', 'authentication', 'Ignored a Google sign-in link that was already used.');
+        return;
+      }
+      handledCallbackUrls.add(callbackUrl);
 
       setIsAwaitingGoogle(true);
       setError(null);
