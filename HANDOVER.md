@@ -8,7 +8,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
 
 ## Status (2026-12-15)
 
-- **The WordPress plugin is gone and has been replaced by a Go server (code done, not deployed).**
+- **The WordPress plugin is gone and has been replaced by a Go server (live since 2026-12-15; Google sign-in waits for the secret).**
   In December 2026 the plugin and its tables were found missing from controll.co.za — not in any
   database on vmcloud1 nor in the pre-move dump of the 5 Nov 2026 move — so LinkFlow sign-in, sync
   and updates have been broken since about early November. controll.co.za is now a static Astro site
@@ -31,12 +31,29 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
   new server that copy becomes the first cloud save (see "Go-live order" below).
 
+- **Go-live on vmcloud1 (done 2026-12-15, owner's go-ahead):**
+  - DNS: Cloudflare zone controll.co.za (`0b589e0f8574030d048360cdde7c1ed2`), A `linkflow` →
+    102.218.215.205, DNS only (grey cloud), TTL auto, record ID `a11d388a2fdc25bf7e6b2eba31c28d2b`.
+    Undo: delete that record.
+  - Web domain: templates `linkflow.tpl/.stpl` in `/usr/local/hestia/data/templates/web/nginx/`
+    (root, 644); `v-add-web-domain controll1 linkflow.controll.co.za 102.218.215.205 yes none`, proxy
+    template `linkflow`, Let's Encrypt + forced HTTPS. nginx -t OK, controll.co.za still 200.
+    Undo: `v-delete-web-domain controll1 linkflow.controll.co.za`, remove the two templates.
+  - App: `/home/controll1/apps/linkflow` (controll1, 750): `linkflow`, `web/` (online build),
+    `data/`, `.env` (600; `GOOGLE_CLIENT_ID` copied from the support portal's `.env`, same OAuth
+    client; secret still blank). Secret script at `/root/linkflow-set-secret.sh` (the support
+    portal's `/root/set-secret.sh` is a different script — do not mix them up).
+  - Service `linkflow` enabled and running: `/healthz` ok, `/` 200 (sign-in page), `/workspace`
+    401 unauthenticated, update feed 200 for `current_version=0.1.23`. Log says Google sign-in is
+    off until the secret is set. Undo: `systemctl disable --now linkflow`, remove the unit and folder.
+
 ## Open tasks
 
-1. **Go-live on vmcloud1** — each step needs the owner's go-ahead; table with undo steps in
-   `server/README.md` → "Go-live on vmcloud1": Google redirect URI + secret (owner), Cloudflare DNS
-   `linkflow` A record (grey cloud), Hestia web domain + proxy templates + Let's Encrypt, app folder +
-   `.env`, systemd service, test.
+1. **Owner: Google** — add `https://linkflow.controll.co.za/auth/google/callback` (and
+   `http://localhost:8099/auth/google/callback`) as Authorized redirect URIs on the OAuth client in
+   project "Controll login WP MS and Google"; create or reuse a client secret and set it on vmcloud1
+   as root: `bash /root/linkflow-set-secret.sh GOOGLE_CLIENT_SECRET`, then
+   `systemctl restart linkflow`. Then test online sign-in at https://linkflow.controll.co.za.
 2. **Decide `ALLOWED_EMAILS`** (blank = any verified Google account may create a private workspace).
 3. **Desktop 0.2.0 signed release** after the server is live (steps in `server/README.md` →
    "Desktop release"). Every existing install (0.1.24 or older) needs one manual install.
