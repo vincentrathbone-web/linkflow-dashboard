@@ -27,8 +27,8 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   `controll.co.za` are cleared at start-up, updater endpoint moved to the new server. `npm run
   build:desktop` and `build:web` pass. Signed installer built 2026-12-15 (`LinkFlow_0.2.0_x64-setup.exe`
   + `.sig`) with a **new updater key** (ID `8F8F5B8717C396B8`; the 2026-09-23 key could not be
-  found anywhere, and 0.2.0 needs a manual install anyway, so the owner chose a new key). **Not
-  tested hands-on yet.**
+  found anywhere, and 0.2.0 needs a manual install anyway, so the owner chose a new key). Published as GitHub release
+  `v0.2.0`. **Not tested hands-on yet.**
 - `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
 - The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
@@ -67,8 +67,10 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
    ask before replacing a non-empty local workspace with a server copy. Restore point: the backups
    users made, or revisions via `/workspace/revisions`.
 2. **Decide `ALLOWED_EMAILS`** (blank = any verified Google account may create a private workspace).
-3. **Desktop 0.2.0 signed release** after the server is live (steps in `server/README.md` →
-   "Desktop release"). Every existing install (0.1.24 or older) needs one manual install.
+3. **Desktop 0.2.0 hands-on test.** Released 2026-12-15 as GitHub release `v0.2.0`
+   (`LinkFlow_0.2.0_x64-setup.exe` + `.sig`); feed checked: `current_version=0.1.24` → 0.2.0 manifest
+   with signature, `0.2.0` → 204, download → 302 to GitHub. Every existing install (0.1.24 or older)
+   needs one manual install. Not yet installed and tried by hand.
 4. If the old WordPress data is found: write a one-off import (old tables `wp_linkflow_workspaces`
    etc., mapped to users by email) — not built yet.
 5. `npm run lint` reports 3 type errors that already exist on master (`App.tsx` spread of `any`,

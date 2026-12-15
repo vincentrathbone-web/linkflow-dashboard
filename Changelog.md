@@ -2,7 +2,7 @@
 
 ## 2026-12-15 23:40
 
-- New: Version 0.2.0 desktop installer is built and signed.
+- New: Version 0.2.0 desktop app is available to download.
 - Improved: Updates are now signed with a new, safely stored key.
 - Fixed: The Windows build no longer fails on this PC.
 
