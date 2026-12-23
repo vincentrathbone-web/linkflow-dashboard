@@ -2,7 +2,7 @@
 
 LinkFlow is a private, Windows desktop link workspace. Its React interface is packaged with Tauri and talks directly to the LinkFlow server's JSON API (a Go app at `https://linkflow.controll.co.za`, see [`../server/README.md`](../server/README.md)). The same React build is also served by that server as the online version.
 
-Current desktop version: **0.2.1** (needs LinkFlow server 1.0.0). Versions up to 0.1.24 talk to the retired WordPress plugin on `controll.co.za` and can no longer sign in, sync or update themselves; they need one manual install of 0.2.0.
+Current desktop version: **0.2.2** (needs LinkFlow server 1.0.0). Versions up to 0.1.24 talk to the retired WordPress plugin on `controll.co.za` and can no longer sign in, sync or update themselves; they need one manual install of 0.2.0.
 
 **0.1.24 (2026-09-23):** Link tile titles/descriptions now wrap onto a second line instead of truncating to one (`line-clamp-2`, `leading-tight`, `break-words`), and show the full text as a native tooltip on hover — shared `LinkTile.tsx`/`index.css` change, so it also shipped in plugin 0.4.35 for the hosted page a day earlier. Also fixes a same-day regression from 0.4.35: the `--link-text-scale` font-size slider grew tile text off-center because `.link-text-scale` inherited `transform-origin: left center` from the (left-aligned) heading-scale rule — wrong for these center-aligned labels. Now `transform-origin: center` for `.link-text-scale` only.
 
@@ -72,6 +72,12 @@ For the MSVC x64 build used by this project (`RUSTUP_TOOLCHAIN=stable-x86_64-pc-
 ## Version history
 
 This is the canonical desktop changelog. Entries before 0.2.0 refer to the WordPress plugin, which was retired in December 2026 (its README remains in git history).
+
+### Version 0.2.2 (2026-12-24)
+
+- New: the Virtual Pet is a realistic, pre-rendered 3D cat that walks, leaps, climbs, hangs, peeks, scratches, washes and naps, plays with copies of link icons and reacts to the mouse (see the Virtual Pet paragraph above). It replaces the drawn cartoon cat.
+- Cards, link tiles, the To-Do List and the Timesheet give way a little when the cat lands on them. Clicks on the cat reach the link underneath.
+- The installer grew by about 3 MB (the cat's picture sheet).
 
 ### Version 0.2.1 (2026-12-16)
 

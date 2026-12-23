@@ -31,7 +31,12 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   `v0.2.0`. **Not tested hands-on yet.**
 - **Desktop 0.2.1** (2026-12-16): fixes a false "could not authenticate" error on the sign-in screen
   after sign-out. GitHub release `v0.2.1`; 0.2.0 installs update themselves to it.
-- **Realistic cat companion** (2026-12-23, on `master`, **not released, not deployed, not pushed**): a
+- **vmcloud1 unreachable (seen 2026-12-24 00:47-00:55 SAST):** ping and ports 22, 80, 443 and 8083 on 102.218.215.205 get no
+  answer; `linkflow.` and `support.controll.co.za` give Cloudflare 522 (so it is not only this PC's connection).
+  Cause unknown; the owner must look in the provider's control panel. Until it is back there is no sign-in, sync or update feed.
+- **Desktop 0.2.2** (2026-12-24): the realistic cat. Signed installer, signature checked against the app's public key;
+  GitHub release `v0.2.2`. The update feed could not be checked because the server was down.
+- **Realistic cat companion** (2026-12-23, in desktop 0.2.2, **not in the online version yet**): a
   pre-rendered 3D cat (`src/cat/`, details in `linkflow-dashboard/README.md`, how to re-render in
   `linkflow-dashboard/tools/cat/README.md`). Second version the same day: longer, leaner body and hand-posed
   movements the owner approved on a preview page; cards, link tiles, To-Do List and Timesheet are now all things to
@@ -91,7 +96,10 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
    live; `npm run tauri:dev` hang (undiagnosed); copy signed installers to a root `dist/` after
    `tauri build`; reconfirm the YouVersion key (now `YOUVERSION_APP_KEY` in the server `.env`).
 
-7. **Realistic cat:** ship it with the next desktop release and online deploy (owner's go-ahead).
+7. **Finish the 0.2.2 release once vmcloud1 answers** (owner approved desktop and online on 2026-12-24): put the online
+   build up (packed as `server/bin/web-2026-12-24.tgz`, git-ignored; or `npm run build:web`), keeping the old `web/` as a
+   copy, `systemctl restart linkflow`, then check `latest-release?current_version=0.2.1` → 200 with a signature,
+   `0.2.2` → 204, and the cat in the online version.
 8. **A stray `D:\VS Code\package.json`** (outside this repo) sets a `browserslist` that needs
    `@wordpress/browserslist-config`, so Vite here fails with "Cannot find module". Until that file is
    cleaned up, set `BROWSERSLIST=defaults` in the environment for `npm run dev` and both builds.

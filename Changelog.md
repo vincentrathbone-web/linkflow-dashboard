@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24 00:58
+
+- New: Version 0.2.2 brings the lifelike cat to Windows.
+- Note: The online version gets the cat shortly afterwards.
+
 ## 2026-12-24 00:35
 
 - Fixed: The cat's picture no longer flickers.
