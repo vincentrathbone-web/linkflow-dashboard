@@ -1,6 +1,6 @@
 # LinkFlow handover
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 Status/pending/lessons digest for the next developer or agent. Client-facing notes are in
 [`Changelog.md`](./Changelog.md); per-release detail in [`linkflow-dashboard/README.md`](./linkflow-dashboard/README.md)
@@ -39,6 +39,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   Tested in headless Edge on a production build with a mock server: 25 simulated minutes at 960, 1360 and
   1920 px wide with scrolling, collapsing sections, tab changes and pick-ups; real mouse input for clicking
   through the cat, carrying, chasing and reaching; Light and Dark theme; reduced motion.
+  Flicker the owner saw in the test version fixed on 2026-12-24 (see "Why the cat flickered" below).
 - `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
 - The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
@@ -202,6 +203,12 @@ sign in later receive the server copy and replace their local one.
   `transform` on the same elements. While a card moves, `transition-property` is `none` (sections carry
   `transition-all`, which smears every step). All three are cleared at rest. `catWorld.ts` measures
   resting places with `offsetLeft/Top` and box centres, which such movement does not disturb.
+- **Why the cat flickered (fixed 2026-12-24), so it does not come back:** (1) dissolves painted one see-through picture
+  over another, so the page shone through; `CatMind.layers` now gives shares that add up to 1 and `Cat.tsx` adds them
+  with `lighter`. (2) At a draw scale of exactly 0.5 or less Chromium samples a half-size copy of the sheet, and
+  sharpness jumped about 50 % between frames on even and odd sheet pixels; hence `CRISP` (1.001), "low" smoothing and
+  positions snapped to one sheet pixel. (3) Frames were shown one by one; each now blends into the next. A clip that
+  runs in a circle must be in `LOOPS`. A window narrower than 620 px on a 100 % screen still draws below half size.
 - **The cat's clip times and strides are tied to its pictures:** numbers in `catMind.ts` (leap 0.66 s, stride 0.80, ...)
   match frames in `tools/cat/moves.py`.
 - **Testing the cat:** `vite build --mode cat-test --outDir <somewhere else>` exposes `window.catTest` (`cat.ask('climb')`,

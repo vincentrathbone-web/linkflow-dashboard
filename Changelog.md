@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 00:35
+
+- Fixed: The cat's picture no longer flickers.
+- Fixed: The background no longer shows through the moving cat.
+- Improved: The cat moves more smoothly and looks sharper.
+- Note: This arrives with the next app update.
+
 ## 2026-12-23 23:20
 
 - New: A slimmer, longer cat with natural, lifelike movements.

@@ -19,6 +19,8 @@ type Posture = 'stand' | 'sit' | 'lie' | 'nap';
 export type Doing = 'link' | 'climb' | 'peek' | 'scratch' | 'nap' | 'wash' | 'stretch' | 'reach' | 'wander' | 'rest';
 
 const FPS = 24;
+/** Seconds in which one clip dissolves into the next. */
+const DISSOLVE = 0.13;
 const seconds = (clip: ClipName, fps = FPS) => CLIPS[clip].length / fps;
 
 /** Standing, sitting, lying and napping, and the clips that link them. */
@@ -27,6 +29,9 @@ const POSTURE_STEPS: ClipName[] = ['standSit', 'sitLie', 'lieSleep'];
 
 /** Clips in which nothing travels, so a slow redraw is enough. */
 const RESTING = new Set<ClipName>(['sit', 'sitBlink', 'look', 'lie', 'sleep']);
+
+/** Clips whose last picture runs on into their first. */
+const LOOPS = new Set<ClipName>(['sit', 'lie', 'sleep', 'wash', 'walk', 'trot', 'climb', 'hang', 'peek', 'scratch', 'wiggle', 'held']);
 
 /** What an idle cat gets up to: mostly nothing much, this is a work screen. */
 const HABITS: [Doing, number][] = [
@@ -43,6 +48,17 @@ const HABITS: [Doing, number][] = [
 /** A livelier start, so the cat says hello. */
 const HELLO: Doing[] = ['climb', 'link', 'wash'];
 
+interface Pose {
+  clip: ClipName;
+  frame: number;
+  /** How far it is on its way to the next picture, 0-1. */
+  blend: number;
+  dir: Dir;
+}
+
+/** One picture to draw and its share of the whole; the shares add up to 1. */
+export type Layer = [clip: ClipName, frame: number, dir: Dir, share: number];
+
 interface Hop {
   from: number;
   to: number;
@@ -56,9 +72,10 @@ export class CatMind {
   dir: Dir = 1;
   clip: ClipName = 'sit';
   frame = 0;
-  /** The previous picture while it fades out, 0-1. */
-  old: { clip: ClipName; frame: number; dir: Dir } | null = null;
-  fade = 0;
+  /** How far it is on its way to the next picture, 0-1. */
+  blend = 0;
+  /** Poses still dissolving, oldest first, each into the one after it. */
+  private past: (Pose & { fade: number })[] = [];
   /** What it stands on; null while airborne, climbing or held. */
   on: Surface | null;
   /** Card it is hiding behind. */
@@ -95,7 +112,26 @@ export class CatMind {
   }
 
   get isResting(): boolean {
-    return !this.isHeld && this.on !== null && this.fade <= 0 && RESTING.has(this.clip);
+    return !this.isHeld && this.on !== null && this.past.length === 0 && RESTING.has(this.clip);
+  }
+
+  /** What to draw. Mixed by share, a solid cat stays solid. */
+  get layers(): Layer[] {
+    const layers: Layer[] = [];
+    let left = 1;
+    const add = ({ clip, frame, blend, dir }: Pose, share: number) => {
+      const n = CLIPS[clip].length;
+      const next = LOOPS.has(clip) ? (frame + 1) % n : Math.min(frame + 1, n - 1);
+      if (share * (1 - blend) > 0) layers.push([clip, frame, dir, share * (1 - blend)]);
+      if (share * blend > 0) layers.push([clip, next, dir, share * blend]);
+    };
+    const poses: Pose[] = [...this.past, this];
+    for (let i = poses.length - 1; i >= 0; i--) {
+      const older = i > 0 ? this.past[i - 1].fade / DISSOLVE : 0;
+      add(poses[i], left * (1 - older));
+      left *= older;
+    }
+    return layers;
   }
 
   /** Asks for something particular next; it finishes what it is doing first. */
@@ -104,7 +140,9 @@ export class CatMind {
   }
 
   step(dt: number) {
-    this.fade = Math.max(0, this.fade - dt);
+    for (const pose of this.past) pose.fade -= dt;
+    // Whatever is older than a finished dissolve is out of sight.
+    while (this.past.some((pose) => pose.fade <= 0)) this.past.shift();
     this.patience -= dt;
     if (this.isHeld) {
       this.heldTime += dt;
@@ -124,7 +162,7 @@ export class CatMind {
   /* Being picked up */
 
   grab() {
-    this.fade = 0;
+    this.past = [];
     this.isHeld = true;
     this.on = this.target = this.behind = null;
     this.isHidden = false;
@@ -190,7 +228,7 @@ export class CatMind {
     this.on = world.floor;
     this.target = null;
     this.posture = 'stand';
-    this.fade = 0;
+    this.past = [];
     if (this.isStill) {
       this.x = this.within(world.floor, this.x);
       return;
@@ -204,19 +242,24 @@ export class CatMind {
   /* Pictures */
 
   private show(clip: ClipName, frame: number) {
-    if (clip !== this.clip) {
-      this.old = { clip: this.clip, frame: this.frame, dir: this.dir };
-      this.fade = 0.13;
-    }
+    if (clip !== this.clip) this.dissolve();
+    const last = CLIPS[clip].length - 1;
+    const at = clamp(frame, 0, LOOPS.has(clip) ? last + 0.999 : last);
     this.clip = clip;
-    this.frame = clamp(Math.floor(frame), 0, CLIPS[clip].length - 1);
+    this.frame = Math.floor(at);
+    this.blend = at - this.frame;
   }
 
-  /** Switches picture without a cross-fade, for when the cat was out of sight. */
+  /** Lets the current pose melt into whatever is shown next. */
+  private dissolve() {
+    this.past.push({ clip: this.clip, frame: this.frame, blend: this.blend, dir: this.dir, fade: DISSOLVE });
+  }
+
+  /** Switches picture without a dissolve, for when the cat was out of sight. */
   private cut(clip: ClipName) {
-    this.fade = 0;
+    this.past = [];
     this.clip = clip;
-    this.frame = 0;
+    this.frame = this.blend = 0;
   }
 
   private *wait(time: number): Act {
@@ -260,8 +303,9 @@ export class CatMind {
     if (this.dir === dir) return;
     const n = CLIPS.turn.length;
     for (let t = 0; t < 0.2; t += yield) this.show('turn', (t / 0.2) * n);
+    // Now it faces us; the mirrored picture is lit from the other side.
+    this.dissolve();
     this.dir = dir;
-    this.fade = 0;
     for (let t = 0; t < 0.2; t += yield) this.show('turn', n - 1 - (t / 0.2) * n);
   }
 
@@ -549,7 +593,10 @@ export class CatMind {
       } else if (this.hasSeenPointer) {
         if (hold <= 0) {
           const next = this.gaze();
-          if (next !== looking) hold = 0.09;
+          if (next !== looking) {
+            hold = DISSOLVE;
+            if (this.clip === 'look') this.dissolve();
+          }
           looking = next;
         }
         this.show('look', looking);

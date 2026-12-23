@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { CatMind } from './catMind';
+import { CatMind, type Layer } from './catMind';
 import { clamp } from './catMath';
 import { CatWorld } from './catWorld';
-import { CLIPS, SHEET_PPU, type ClipName } from './sprites/catAtlas';
+import { CLIPS, SHEET_PPU } from './sprites/catAtlas';
 
 const ATLAS_URL = new URL('./sprites/cat-atlas.webp', import.meta.url).href;
 
@@ -10,6 +10,13 @@ const ATLAS_URL = new URL('./sprites/cat-atlas.webp', import.meta.url).href;
 const IDLE_FRAME_MS = 1000 / 15;
 /** Longest simulated step: long gaps are cut up so springs stay calm. */
 const MAX_STEP = 1 / 40;
+
+/**
+ * A hair over true size. At exactly half size or below, browsers switch to a
+ * pre-shrunk copy of the sheet, and then a picture's sharpness depends on
+ * whether it sits on an even or an odd sheet pixel. Keep smoothing "low" too.
+ */
+const CRISP = 1.001;
 
 /** Everything the cat can draw, in cat units around its paws. */
 const STAGE = Object.values(CLIPS)
@@ -70,10 +77,8 @@ function LiveCat({ atlas }: { atlas: HTMLImageElement }) {
     const world = new CatWorld(layer);
     const cat = new CatMind(world, isStill);
     const unit = world.unit;
-    const half = Math.ceil(STAGE.half * unit) + 2;
-    const up = Math.ceil(STAGE.up * unit) + 2;
-    const down = Math.ceil(STAGE.down * unit) + 6;
-    Object.assign(canvas.style, { left: `${-half}px`, top: `${-up}px`, width: `${half * 2}px`, height: `${up + down}px` });
+    /** Page pixels per sheet pixel. */
+    const scale = unit / SHEET_PPU;
 
     let press: { id: number; x: number; y: number } | null = null;
     let last = performance.now();
@@ -81,47 +86,63 @@ function LiveCat({ atlas }: { atlas: HTMLImageElement }) {
     let timer = 0;
     let drawn = '';
 
-    const drawFrame = (clip: ClipName, frame: number, dir: number, alpha: number) => {
+    const drawLayer = ([clip, frame, dir, share]: Layer) => {
       const [sx, sy, w, h, x, y] = CLIPS[clip][frame];
-      const k = unit / SHEET_PPU;
+      const k = scale * CRISP;
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = share;
       if (dir > 0) ctx.scale(-1, 1);
-      ctx.drawImage(atlas, sx, sy, w, h, x * k, y * k, w * k, h * k);
+      ctx.drawImage(atlas, sx, sy, w, h, x * scale, y * scale, w * k, h * k);
       ctx.restore();
     };
 
     const draw = () => {
-      const { feet, old, fade } = cat;
-      canvas.style.transform = `translate(${cat.x.toFixed(2)}px, ${feet.toFixed(2)}px)`;
+      const { x, feet, layers } = cat;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const edge = cat.behind ? Math.round(world.top(cat.behind, cat.x) - feet) : '';
-      const key = cat.isHidden ? 'hidden' : `${cat.clip}${cat.frame}${cat.dir}${cat.on ? 'on' : ''}${edge}/${fade}/${dpr}`;
+      // The canvas moves by whole screen pixels and the rest is drawn, in steps
+      // of one sheet pixel. That way every picture lands on the screen's grid
+      // the same way, and the fur doesn't flicker between sharp and soft.
+      const snap = (v: number) => Math.round(v / scale) * scale * dpr;
+      const left = Math.floor(snap(x));
+      const top = Math.floor(snap(feet));
+      const half = Math.ceil(STAGE.half * unit * dpr) + 3;
+      const up = Math.ceil(STAGE.up * unit * dpr) + 3;
+      const width = half * 2;
+      const height = up + Math.ceil(STAGE.down * unit * dpr) + 6;
+      canvas.style.transform = `translate(${(left - half) / dpr}px, ${(top - up) / dpr}px)`;
+      const offX = snap(x) - left;
+      const offY = snap(feet) - top;
+      const edge = cat.behind ? Math.round(world.top(cat.behind, x) - feet) : '';
+      const mix = layers.map(([clip, frame, dir, share]) => clip + frame + dir + share.toFixed(2));
+      const key = cat.isHidden ? 'hidden' : [offX.toFixed(2), offY.toFixed(2), cat.on ? 'on' : '', edge, dpr, ...mix].join();
       if (key === drawn) return;
       drawn = key;
-      const width = Math.ceil(half * 2 * dpr);
-      const height = Math.ceil((up + down) * dpr);
-      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      if (canvas.width !== width || canvas.height !== height) {
+        Object.assign(canvas, { width, height });
+        Object.assign(canvas.style, { width: `${width / dpr}px`, height: `${height / dpr}px` });
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, width, height);
       if (cat.isHidden) return;
-      ctx.setTransform(dpr, 0, 0, dpr, half * dpr, up * dpr);
-      ctx.imageSmoothingQuality = 'high';
+      ctx.setTransform(dpr, 0, 0, dpr, half + offX, up + offY);
+      ctx.imageSmoothingQuality = 'low';
       ctx.save();
       if (edge !== '') {
         ctx.beginPath();
-        ctx.rect(-half, -up, half * 2, up + edge + 1);
+        ctx.rect(-width, -height, width * 2, height + edge + 1);
         ctx.clip();
       }
+      // Adding up shares keeps the cat solid; painting one see-through
+      // picture over another would let the page shine through.
+      ctx.globalCompositeOperation = 'lighter';
+      layers.forEach(drawLayer);
       if (cat.on) {
+        ctx.globalCompositeOperation = 'destination-over';
         ctx.fillStyle = 'rgba(20, 20, 35, .18)';
         ctx.beginPath();
         ctx.ellipse(0, 0, unit * 0.6, 3, 0, 0, 7);
         ctx.fill();
       }
-      const left = old ? fade / 0.13 : 0;
-      if (old && left > 0) drawFrame(old.clip, old.frame, old.dir, left);
-      drawFrame(cat.clip, cat.frame, cat.dir, Math.min(1, 1.3 - left));
       ctx.restore();
     };
 
@@ -252,7 +273,7 @@ function LiveCat({ atlas }: { atlas: HTMLImageElement }) {
 
   return (
     <div ref={layerRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 9000 }}>
-      <canvas ref={canvasRef} data-cat-companion style={{ position: 'absolute', maxWidth: 'none', willChange: 'transform' }} />
+      <canvas ref={canvasRef} data-cat-companion style={{ position: 'absolute', left: 0, top: 0, maxWidth: 'none', willChange: 'transform' }} />
     </div>
   );
 }
