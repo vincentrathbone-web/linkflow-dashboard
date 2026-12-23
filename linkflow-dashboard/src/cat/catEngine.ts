@@ -75,13 +75,10 @@ const PAW_OFFSET = 6.7;
 /** Keeps the cat from strolling right off the corner of a card. */
 const PERCH_EDGE_INSET = 12;
 /**
- * Where a hand would actually grip the cat: the scruff, at the back of the
- * neck. Dragging anchors the pointer here instead of at the sprite's
- * geometric center, so the body visibly hangs below/behind the cursor
- * rather than the whole cat just being centered on it -- the same offset
- * KawaiiCat's pinch-fold detail is drawn around, so the two line up.
+ * How far in from a card's corner the cat stands when it has just climbed up
+ * or is about to climb down, so its paws are on the card and not in mid-air.
  */
-const SCRUFF_POINT = { x: 40, y: 14 };
+const LIP_INSET = 26;
 
 /** Height (from the viewport bottom) of a card's top surface. */
 function perchSurfaceY(perch: PerchTarget): number {
@@ -151,6 +148,12 @@ function facingForPerchSide(side: 'left' | 'right'): 1 | -1 {
  */
 function wallX(perch: PerchTarget, side: 'left' | 'right'): number {
   return side === 'right' ? perch.left + perch.width : perch.left;
+}
+
+/** The spot on top of the card where the cat steps over its edge. */
+function lipX(perch: PerchTarget, side: 'left' | 'right'): number {
+  const inset = Math.min(LIP_INSET, perch.width / 2);
+  return wallX(perch, side) + (side === 'left' ? inset : -inset);
 }
 
 export function createInitialCatState(containerWidth: number): CatState {
@@ -391,13 +394,17 @@ export function stepCat(
       if (targetY - state.y <= step) {
         // Step over the lip onto the surface and start strolling from the
         // edge we came up — no teleporting to the middle of the card.
+        // Face the way we're about to stroll, so the cat steps straight onto
+        // the card instead of arriving with its back to it and turning round.
+        const topX = state.perchSide ? lipX(perch, state.perchSide) : x;
+        const walkTargetX = pickPerchWalkTarget(perch, topX);
         return {
           ...state,
-          x,
+          x: topX,
           y: targetY,
-          facing,
+          facing: facingForDirection(walkTargetX > topX),
           activity: 'perchWalking',
-          walkTargetX: pickPerchWalkTarget(perch, x),
+          walkTargetX,
         };
       }
       return { ...state, x, y: state.y + step, facing };
@@ -433,10 +440,9 @@ export function stepCat(
           return { ...state, y: surfaceY, activity: 'perched', timer: randomPauseMs() };
         }
         if (roll < 0.52) {
-          // Head for an edge, then climb down from there. Walks all the way
-          // to the true corner (not an inset point) so there's no jump when
-          // `descending` snaps x to wallX() on arrival.
-          const edgeX = state.perchSide ? wallX(perch, state.perchSide) : pickPerchWalkTarget(perch, state.x);
+          // Head for an edge, then climb down from there. The cat stops with
+          // its paws still on the card; `descending` moves it to wallX().
+          const edgeX = state.perchSide ? lipX(perch, state.perchSide) : pickPerchWalkTarget(perch, state.x);
           return { ...state, y: surfaceY, walkTargetX: edgeX, descendOnArrival: true };
         }
         return { ...state, y: surfaceY, walkTargetX: pickPerchWalkTarget(perch, state.x) };
@@ -499,4 +505,4 @@ export function stepCat(
   }
 }
 
-export { CAT_WIDTH, CAT_HEIGHT, PAW_OFFSET, SCRUFF_POINT };
+export { CAT_WIDTH, CAT_HEIGHT, PAW_OFFSET };

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 13:57
+
+- New: The cat now looks real, with soft grey-and-white fur.
+- New: The cat sits down, lies down, turns and yawns naturally.
+- Improved: Picked-up cats hang and swing gently from your pointer.
+- Improved: The cat uses less computer power while resting.
+- Note: The new cat arrives with the next app update.
+
 ## 2026-12-16 00:10
 
 - Fixed: Signing out no longer shows a false sign-in error.
