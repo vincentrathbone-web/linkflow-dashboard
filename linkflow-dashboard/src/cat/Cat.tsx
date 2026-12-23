@@ -1,97 +1,34 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import {
-  CAT_HEIGHT,
-  CAT_WIDTH,
-  PAW_OFFSET,
-  createInitialCatState,
-  resolveDrop,
-  stepCat,
-  type CatActivity,
-  type CatExpression,
-  type PerchTarget,
-} from './catEngine';
-import { CatAnimator, type FrameRef } from './catAnimator';
-import { ATLAS_DENSITY, CLIPS, SCRUFF } from './sprites/catAtlas';
-
-/** Only fetched if the realistic cat's picture sheet can't be loaded. */
-const KawaiiCat = lazy(() => import('./sprites/KawaiiCat').then((m) => ({ default: m.KawaiiCat })));
+import { useEffect, useRef, useState } from 'react';
+import { CatMind } from './catMind';
+import { clamp } from './catMath';
+import { CatWorld } from './catWorld';
+import { CLIPS, SHEET_PPU, type ClipName } from './sprites/catAtlas';
 
 const ATLAS_URL = new URL('./sprites/cat-atlas.webp', import.meta.url).href;
 
-/** Redraw interval while the cat stays in one spot; its idle clips are slow. */
+/** Redraw interval while the cat rests; those clips are slow. */
 const IDLE_FRAME_MS = 1000 / 15;
+/** Longest simulated step: long gaps are cut up so springs stay calm. */
+const MAX_STEP = 1 / 40;
 
-/** Everything the cat can draw, in CSS px around its anchor (paws, centred). */
-const STAGE = Object.values(CLIPS).reduce(
-  (s, { box: [l, t, r, b] }) => ({
-    // Symmetrical, because the cat is mirrored when it faces right.
-    half: Math.max(s.half, -l, r),
-    up: Math.max(s.up, -t),
-    down: Math.max(s.down, b),
-  }),
-  { half: 0, up: 0, down: 0 },
-);
+/** Everything the cat can draw, in cat units around its paws. */
+const STAGE = Object.values(CLIPS)
+  .flat()
+  .reduce(
+    (s, [, , w, h, x, y]) => ({
+      // Symmetrical, because the pictures are mirrored when it faces right.
+      half: Math.max(s.half, -x / SHEET_PPU, (x + w) / SHEET_PPU),
+      up: Math.max(s.up, -y / SHEET_PPU),
+      down: Math.max(s.down, (y + h) / SHEET_PPU),
+    }),
+    { half: 0, up: 0, down: 0 },
+  );
 
-/** Perch targets are any element in the document carrying data-cat-perch="true". */
-function measurePerches(): PerchTarget[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('[data-cat-perch]')).map((node, index) => {
-    const rect = node.getBoundingClientRect();
-    return { id: node.dataset.catPerchId || `perch-${index}`, left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-  });
-}
-
-/**
- * Occasionally pulls a face. Kept on its own timer rather than in the
- * movement state machine, so the cat can smile or yawn regardless of what
- * it's currently doing.
- */
-function startExpressions(set: (expression: CatExpression) => void): () => void {
-  let timer = 0;
-  const schedule = () => {
-    timer = window.setTimeout(() => {
-      const next: CatExpression = Math.random() < 0.55 ? 'smile' : 'yawn';
-      set(next);
-      timer = window.setTimeout(() => {
-        set('neutral');
-        schedule();
-      }, next === 'yawn' ? 1800 : 1300);
-    }, 5000 + Math.random() * 9000);
-  };
-  schedule();
-  return () => window.clearTimeout(timer);
-}
-
-/** A soft patch of shade under the paws, so the cat stands on things. */
-function drawShadow(ctx: CanvasRenderingContext2D, frame: FrameRef, alpha: number) {
-  if (frame.clip === 'lifted' || frame.clip === 'climb') return;
-  const [, , w, , ox] = CLIPS[frame.clip].frames[frame.index];
-  const isLow = frame.clip.startsWith('lie') || frame.clip.startsWith('sit') || frame.clip === 'groom' || frame.clip === 'paw';
-  const left = ox / ATLAS_DENSITY;
-  const width = (w / ATLAS_DENSITY) * (isLow ? 0.92 : 0.68); // not under a raised tail
-  ctx.save();
-  ctx.translate(left + width / 2 + 2, -1);
-  ctx.scale(width / 2, 3.2);
-  const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  shade.addColorStop(0, `rgba(20, 24, 32, ${0.34 * alpha})`);
-  shade.addColorStop(0.6, `rgba(20, 24, 32, ${0.16 * alpha})`);
-  shade.addColorStop(1, 'rgba(20, 24, 32, 0)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
-}
-
-function drawFrame(ctx: CanvasRenderingContext2D, atlas: CanvasImageSource, frame: FrameRef, alpha: number) {
-  const [sx, sy, w, h, ox, oy] = CLIPS[frame.clip].frames[frame.index];
-  ctx.save();
-  ctx.scale(frame.facing, 1);
-  drawShadow(ctx, frame, alpha);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(atlas, sx, sy, w, h, ox / ATLAS_DENSITY, oy / ATLAS_DENSITY, w / ATLAS_DENSITY, h / ATLAS_DENSITY);
-  ctx.restore();
-}
+/** Here a press belongs to the page: typing, sliders and widget handles. */
+const HANDS_OFF = 'input, textarea, select, [contenteditable], .cursor-grab, .cursor-ns-resize';
 
 export function Cat({ enabled }: { enabled: boolean }) {
-  const [atlas, setAtlas] = useState<HTMLImageElement | 'failed' | null>(null);
+  const [atlas, setAtlas] = useState<HTMLImageElement | null>(null);
 
   useEffect(() => {
     if (!enabled || atlas) return;
@@ -100,271 +37,222 @@ export function Cat({ enabled }: { enabled: boolean }) {
     image.src = ATLAS_URL;
     image.decode().then(
       () => isCurrent && setAtlas(image),
-      () => isCurrent && setAtlas('failed'),
+      () => {}, // no pictures, no cat
     );
     return () => {
       isCurrent = false;
     };
   }, [enabled, atlas]);
 
-  if (!enabled || !atlas) return null;
-  return <LiveCat atlas={atlas === 'failed' ? null : atlas} />;
+  return enabled && atlas ? <LiveCat atlas={atlas} /> : null;
 }
 
 /**
- * Runs the cat. Position and picture are written straight to the DOM from one
- * loop rather than through React state: the cat is on screen all day, and
- * re-rendering 60 times a second just to sit still is wasted battery. The loop
- * drops to a slow tick while the cat stays put and stops while the page is
- * hidden.
+ * Runs the cat. Its place and picture go straight to the DOM from one loop
+ * rather than through React state: it is on screen all day, and re-rendering
+ * 60 times a second is wasted battery. The loop drops to a slow tick while the
+ * cat rests and stops while the page is hidden.
+ *
+ * The cat never gets in the way of the page. Its layer ignores the pointer, so
+ * a click on it lands on whatever is underneath; only a press that then moves
+ * picks it up.
  */
-function LiveCat({ atlas }: { atlas: HTMLImageElement | null }) {
-  const anchorRef = useRef<HTMLDivElement>(null);
+function LiveCat({ atlas }: { atlas: HTMLImageElement }) {
+  const layerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const hitRef = useRef<HTMLDivElement>(null);
-  // Only the drawn fallback cat needs these in React.
-  const [drawn, setDrawn] = useState<{ activity: CatActivity; facing: 1 | -1; expression: CatExpression; isDragging: boolean }>({
-    activity: 'walking',
-    facing: 1,
-    expression: 'neutral',
-    isDragging: false,
-  });
 
   useEffect(() => {
-    const anchor = anchorRef.current!;
-    const hit = hitRef.current!;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d') ?? null;
+    const layer = layerRef.current!;
+    const canvas = canvasRef.current!;
+    const ctx = canvas.getContext('2d')!;
+    const root = document.documentElement;
     const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const world = new CatWorld(layer);
+    const cat = new CatMind(world, isStill);
+    const unit = world.unit;
+    const half = Math.ceil(STAGE.half * unit) + 2;
+    const up = Math.ceil(STAGE.up * unit) + 2;
+    const down = Math.ceil(STAGE.down * unit) + 6;
+    Object.assign(canvas.style, { left: `${-half}px`, top: `${-up}px`, width: `${half * 2}px`, height: `${up + down}px` });
 
-    let state = createInitialCatState(window.innerWidth);
-    let perches = measurePerches();
-    let expression: CatExpression = 'neutral';
-    // Dragging is handled entirely outside the stepCat simulation: picking the
-    // cat up freezes its simulated state and the sprite follows the pointer.
-    // Only on release does resolveDrop() decide where the cat ends up.
-    let drag: { x: number; y: number; id: number; sway: number } | null = null;
-    // With reduced motion the cat just sits wherever it is put.
-    const animator = new CatAnimator(isStill ? 'sit' : 'stand', state.facing);
-
+    let press: { id: number; x: number; y: number } | null = null;
     let last = performance.now();
     let raf = 0;
     let timer = 0;
-    let drawnKey = '';
-    let hitKey = '';
-    let wasTravelling = false;
+    let drawn = '';
 
-    const place = () => {
-      let { x } = state;
-      let y = window.innerHeight - state.y;
-      let turn = '';
-      if (drag) {
-        // Hang the cat from its scruff, not its middle.
-        const facing = shownFacing;
-        x = drag.x - SCRUFF.x * facing;
-        y = drag.y - SCRUFF.y;
-        turn = ` rotate(${drag.sway.toFixed(2)}deg)`;
-        anchor.style.transformOrigin = `${SCRUFF.x * facing}px ${SCRUFF.y}px`;
-      }
-      anchor.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)${turn}`;
+    const drawFrame = (clip: ClipName, frame: number, dir: number, alpha: number) => {
+      const [sx, sy, w, h, x, y] = CLIPS[clip][frame];
+      const k = unit / SHEET_PPU;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (dir > 0) ctx.scale(-1, 1);
+      ctx.drawImage(atlas, sx, sy, w, h, x * k, y * k, w * k, h * k);
+      ctx.restore();
     };
 
-    let shownFacing: 1 | -1 = state.facing;
-
-    const draw = (frame: FrameRef) => {
-      shownFacing = frame.facing;
-      const [l, t, r, b] = CLIPS[frame.clip].box;
-      const nextHit = `${frame.clip}${frame.facing}`;
-      if (atlas && nextHit !== hitKey) {
-        hitKey = nextHit;
-        hit.style.left = `${frame.facing === 1 ? l : -r}px`;
-        hit.style.top = `${t}px`;
-        hit.style.width = `${r - l}px`;
-        hit.style.height = `${b - t}px`;
-      }
-      if (!canvas || !ctx || !atlas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const { fade } = animator;
-      const key = `${frame.clip}${frame.index}${frame.facing}${dpr}${fade ? fade.amount : ''}`;
-      if (key === drawnKey) return;
-      drawnKey = key;
-      const width = Math.ceil(STAGE.half * 2 * dpr);
-      const height = Math.ceil((STAGE.up + STAGE.down) * dpr);
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
+    const draw = () => {
+      const { feet, old, fade } = cat;
+      canvas.style.transform = `translate(${cat.x.toFixed(2)}px, ${feet.toFixed(2)}px)`;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const edge = cat.behind ? Math.round(world.top(cat.behind, cat.x) - feet) : '';
+      const key = cat.isHidden ? 'hidden' : `${cat.clip}${cat.frame}${cat.dir}${cat.on ? 'on' : ''}${edge}/${fade}/${dpr}`;
+      if (key === drawn) return;
+      drawn = key;
+      const width = Math.ceil(half * 2 * dpr);
+      const height = Math.ceil((up + down) * dpr);
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.setTransform(dpr, 0, 0, dpr, STAGE.half * dpr, STAGE.up * dpr);
+      if (cat.isHidden) return;
+      ctx.setTransform(dpr, 0, 0, dpr, half * dpr, up * dpr);
       ctx.imageSmoothingQuality = 'high';
-      if (fade) {
-        // Adding the two keeps the cat solid where both frames overlap.
-        ctx.globalCompositeOperation = 'lighter';
-        drawFrame(ctx, atlas, fade.from, 1 - fade.amount);
-        drawFrame(ctx, atlas, frame, fade.amount);
-        ctx.globalCompositeOperation = 'source-over';
-      } else {
-        drawFrame(ctx, atlas, frame, 1);
+      ctx.save();
+      if (edge !== '') {
+        ctx.beginPath();
+        ctx.rect(-half, -up, half * 2, up + edge + 1);
+        ctx.clip();
       }
+      if (cat.on) {
+        ctx.fillStyle = 'rgba(20, 20, 35, .18)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, unit * 0.6, 3, 0, 0, 7);
+        ctx.fill();
+      }
+      const left = old ? fade / 0.13 : 0;
+      if (old && left > 0) drawFrame(old.clip, old.frame, old.dir, left);
+      drawFrame(cat.clip, cat.frame, cat.dir, Math.min(1, 1.3 - left));
+      ctx.restore();
     };
 
     const update = (now: number) => {
-      const dt = Math.min(80, Math.max(0, now - last)); // clamp so a pause doesn't teleport the cat
+      // A pause doesn't make the cat jump ahead.
+      const passed = clamp((now - last) / 1000, 0, 0.1);
       last = now;
-      const before = state;
-      // Without pictures there are no in-between clips to wait for.
-      if (!isStill && !drag && !(atlas && animator.isSettling)) state = stepCat(state, dt, window.innerWidth, perches);
-      if (drag) drag.sway *= Math.exp(-dt / 160);
-      const activity: CatActivity = isStill ? 'sitting' : state.activity;
-      const frame = animator.update(dt, {
-        activity,
-        facing: state.facing,
-        expression: isStill ? 'neutral' : expression,
-        isDragging: Boolean(drag),
-      });
-      wasTravelling = before.x !== state.x || before.y !== state.y;
-      draw(frame);
-      if (!atlas) {
-        shownFacing = state.facing;
-        const isDragging = Boolean(drag);
-        setDrawn((d) =>
-          d.activity === activity && d.facing === state.facing && d.expression === expression && d.isDragging === isDragging
-            ? d
-            : { activity, facing: state.facing, expression, isDragging },
-        );
+      world.follow(cat.on);
+      const steps = Math.max(1, Math.ceil(passed / MAX_STEP));
+      for (let i = 0; i < steps; i++) {
+        world.step(passed / steps);
+        cat.step(passed / steps);
       }
-      place();
+      draw();
     };
 
     const schedule = () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       if (document.hidden) return;
-      const isBusy = drag || wasTravelling || animator.isSettling || animator.fade;
-      if (isBusy) raf = requestAnimationFrame(tick);
-      else if (!isStill) timer = window.setTimeout(() => tick(performance.now()), IDLE_FRAME_MS);
+      if (cat.isHeld || world.isBusy || !(cat.isResting || isStill)) raf = requestAnimationFrame(tick);
+      else timer = window.setTimeout(() => tick(performance.now()), IDLE_FRAME_MS);
     };
     const tick = (now: number) => {
       update(now);
       schedule();
     };
-    const wake = () => {
-      update(performance.now());
-      schedule();
-    };
 
     const remeasure = () => {
-      perches = measurePerches();
-      wake();
+      world.measure();
+      update(performance.now());
+      schedule();
     };
     const onVisibility = () => {
       last = performance.now();
       schedule();
     };
 
-    const onDown = (e: PointerEvent) => {
-      if (drag || e.button !== 0) return;
-      e.preventDefault();
-      drag = { x: e.clientX, y: e.clientY, id: e.pointerId, sway: 0 };
-      hit.style.cursor = 'grabbing';
-      wake();
-    };
-    // Move/up listeners live on window (not the sprite element) so a fast
-    // drag that outruns the cat's small hitbox doesn't drop the gesture.
-    const onMove = (e: PointerEvent) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      if (!isStill) drag.sway = Math.max(-28, Math.min(28, drag.sway + (e.clientX - drag.x) * 0.5));
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-    };
-    const onUp = (e: PointerEvent) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      drag = null;
-      hit.style.cursor = 'grab';
-      perches = measurePerches();
-      state = resolveDrop(state, e.clientX, e.clientY, window.innerWidth, perches);
-      wake();
+    /** Whether a point is on the cat's body, tail and air around it left out. */
+    const isOnCat = (x: number, y: number) => {
+      if (cat.isHidden || cat.behind) return false;
+      const isOnWall = cat.clip === 'hang' || cat.clip === 'climb';
+      const dx = Math.abs(x - cat.x + (isOnWall ? cat.dir * 0.7 * unit : 0));
+      const dy = y - cat.feet;
+      return isOnWall ? dx < 0.7 * unit && dy > -10 && dy < 2 * unit : dx < unit && dy > -1.35 * unit && dy < 4;
     };
 
-    // Rects are re-measured on scroll/resize and every couple of seconds to
-    // catch layout changes (content reflow, collapsed sections).
+    const swallow = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (press || e.button !== 0 || !isOnCat(e.clientX, e.clientY)) return;
+      if (e.target instanceof Element && e.target.closest(HANDS_OFF)) return;
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onMove = (e: PointerEvent) => {
+      const { clientX: x, clientY: y } = e;
+      if (e.pointerType !== 'touch') Object.assign(world.pointer, { x, y, time: world.now });
+      if (!press) {
+        root.classList.toggle('cat-hover', e.pointerType !== 'touch' && isOnCat(x, y));
+        return;
+      }
+      if (e.pointerId !== press.id) return;
+      if (!cat.isHeld) {
+        if (Math.hypot(x - press.x, y - press.y) < 5) return;
+        window.getSelection()?.removeAllRanges();
+        // Until it is let go, the page below feels nothing.
+        Object.assign(layer.style, { pointerEvents: 'auto', cursor: 'grabbing' });
+        cat.grab();
+      }
+      cat.carry(x, Math.min(y, world.floor.y - 8));
+      schedule();
+    };
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerId !== press?.id) return;
+      press = null;
+      if (!cat.isHeld) return;
+      Object.assign(layer.style, { pointerEvents: 'none', cursor: '' });
+      // Letting go of the cat is not a click on what lies below.
+      window.addEventListener('click', swallow, true);
+      window.setTimeout(() => window.removeEventListener('click', swallow, true));
+      world.measure();
+      cat.drop();
+      schedule();
+    };
+    // Carrying the cat must not scroll the page or drag what lies below.
+    const keepStill = (e: Event) => {
+      if (press) e.preventDefault();
+    };
+
     const interval = window.setInterval(() => {
-      if (!document.hidden) perches = measurePerches();
-    }, 1500);
-    const stopExpressions = startExpressions((next) => {
-      expression = next;
-    });
+      if (!document.hidden) world.measure();
+    }, 1000);
     window.addEventListener('scroll', remeasure, { passive: true });
     window.addEventListener('resize', remeasure);
     document.addEventListener('visibilitychange', onVisibility);
-    hit.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    wake();
+    window.addEventListener('dragstart', keepStill);
+    if (navigator.maxTouchPoints > 0) window.addEventListener('touchmove', keepStill, { passive: false });
+    update(performance.now());
+    schedule();
+    // Only in test builds (`vite build --mode cat-test`): lets a script drive the cat.
+    if ((import.meta as any).env.MODE === 'cat-test') {
+      Object.assign(window, { catTest: { cat, world, draw, CLIPS } });
+    }
 
     return () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       window.clearInterval(interval);
-      stopExpressions();
+      root.classList.remove('cat-hover');
       window.removeEventListener('scroll', remeasure);
       window.removeEventListener('resize', remeasure);
       document.removeEventListener('visibilitychange', onVisibility);
-      hit.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('dragstart', keepStill);
+      window.removeEventListener('touchmove', keepStill);
+      world.destroy();
     };
   }, [atlas]);
 
   return (
-    <div aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 9000 }}>
-      {/* A zero-size point where the paws touch down; everything hangs off it. */}
-      <div ref={anchorRef} data-cat-companion style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0, willChange: 'transform' }}>
-        {atlas ? (
-          <canvas
-            ref={canvasRef}
-            style={{
-              position: 'absolute',
-              left: -STAGE.half,
-              top: -STAGE.up,
-              width: STAGE.half * 2,
-              height: STAGE.up + STAGE.down,
-              maxWidth: 'none',
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              position: 'absolute',
-              left: -CAT_WIDTH / 2,
-              top: PAW_OFFSET - CAT_HEIGHT,
-              width: CAT_WIDTH,
-              height: CAT_HEIGHT,
-              transform: `scaleX(${drawn.facing})`,
-            }}
-          >
-            <Suspense fallback={null}>
-              <KawaiiCat {...drawn} />
-            </Suspense>
-          </div>
-        )}
-        <div
-          ref={hitRef}
-          style={{
-            position: 'absolute',
-            left: -CAT_WIDTH / 2,
-            top: PAW_OFFSET - CAT_HEIGHT,
-            width: CAT_WIDTH,
-            height: CAT_HEIGHT,
-            pointerEvents: 'auto',
-            touchAction: 'none',
-            cursor: 'grab',
-          }}
-        />
-      </div>
+    <div ref={layerRef} aria-hidden="true" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 9000 }}>
+      <canvas ref={canvasRef} data-cat-companion style={{ position: 'absolute', maxWidth: 'none', willChange: 'transform' }} />
     </div>
   );
 }

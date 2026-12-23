@@ -57,6 +57,7 @@ export const LinkTile: React.FC<LinkTileProps> = ({
       whileHover={{ y: -3, transition: { duration: 0.15 } }}
       whileTap={{ scale: 0.97 }}
       onClick={handleLaunch}
+      data-cat-tile
       className="relative flex flex-col items-center justify-center p-4 bg-surface border border-border-main rounded-xl hover:border-border-focus hover:shadow-md transition-colors duration-200 group cursor-pointer text-center min-h-[124px] select-none"
     >
       {/* Top Quick Actions (Shown on hover) */}
@@ -121,7 +122,7 @@ export const LinkTile: React.FC<LinkTileProps> = ({
       )}
 
       {/* Icon Badge */}
-      <div className="w-11 h-11 rounded-xl bg-surface-subtle border border-border-subtle flex items-center justify-center mb-2 group-hover:bg-brand group-hover:text-text-inverse transition-colors duration-200 shadow-2xs">
+      <div data-cat-icon className="w-11 h-11 rounded-xl bg-surface-subtle border border-border-subtle flex items-center justify-center mb-2 group-hover:bg-brand group-hover:text-text-inverse transition-colors duration-200 shadow-2xs">
         <span className="material-symbols-outlined text-brand-text group-hover:text-text-inverse transition-colors text-xl">
           {link.icon || 'link'}
         </span>

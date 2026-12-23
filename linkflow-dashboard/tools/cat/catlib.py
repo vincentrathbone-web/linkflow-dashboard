@@ -1,5 +1,5 @@
 """The cat in Blender: grey and white coat, yawn, climbing pose, camera and light."""
-import os,bpy,math,mathutils,numpy as np
+import os,bpy,math,mathutils,mathutils.kdtree,numpy as np
 from mathutils import Vector,Quaternion,Euler
 def smooth(a,b,x):
     t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)

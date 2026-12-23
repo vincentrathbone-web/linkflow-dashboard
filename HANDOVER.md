@@ -31,13 +31,14 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   `v0.2.0`. **Not tested hands-on yet.**
 - **Desktop 0.2.1** (2026-12-16): fixes a false "could not authenticate" error on the sign-in screen
   after sign-out. GitHub release `v0.2.1`; 0.2.0 installs update themselves to it.
-- **Realistic cat companion** (2026-12-23, on `master`, **not released, not deployed, not pushed**): the
-  SVG cartoon is replaced by a pre-rendered 3D cat (`src/cat/`, details in `linkflow-dashboard/README.md`,
-  how to re-render in `linkflow-dashboard/tools/cat/README.md`). Same engine, toggles, perching and
-  drag/drop. No server or CSP change needed (one same-origin WebP image).
-  Tested in headless Edge (same engine as WebView2) with real mouse input, on the dev and the production
-  build served with the server's CSP: walk, sit, groom, lie, climb up/down, drag/drop, toggle, reduced
-  motion, fallback. **Not yet tried in the Tauri window or with the Dark theme.**
+- **Realistic cat companion** (2026-12-23, on `master`, **not released, not deployed, not pushed**): a
+  pre-rendered 3D cat (`src/cat/`, details in `linkflow-dashboard/README.md`, how to re-render in
+  `linkflow-dashboard/tools/cat/README.md`). Second version the same day: longer, leaner body and hand-posed
+  movements the owner approved on a preview page; cards, link tiles, To-Do List and Timesheet are now all things to
+  climb, land on and push. The old engine, animator and drawn SVG cat are gone (git history).
+  Tested in headless Edge on a production build with a mock server: 25 simulated minutes at 960, 1360 and
+  1920 px wide with scrolling, collapsing sections, tab changes and pick-ups; real mouse input for clicking
+  through the cat, carrying, chasing and reaching; Light and Dark theme; reduced motion.
 - `wordpress-plugin/`, `package.ps1` and `block-elementor.md` were removed (in git history).
 - The old data may still turn up on the previous host (Cyber Circuit / rs60); the owner is looking.
   Until then every user's desktop app holds its own local copy: on first sign-in against the empty
@@ -134,7 +135,7 @@ sign in later receive the server copy and replace their local one.
 - **Tailwind `important` kept** in `index.css` even though the WordPress isolation reason is gone:
   removing it would change which rule wins across the app (see the cascade lesson below).
 - **The cat is pre-rendered pictures, not live 3D** (2026-12-23): it is only ever seen from the side at
-  78 px, so real fur rendered once in Blender looks better than anything WebGL can do at that size,
+  about 100 px, so real fur rendered once in Blender looks better than anything WebGL can do at that size,
   and costs almost nothing while it sits on screen all day. It also avoids WebGL fallbacks and CSP
   changes. The model is CC BY 4.0: **keep the credit line in Settings > Virtual Pet**.
 - **Port 8099** (8097 = support portal, 8098 taken).
@@ -194,8 +195,17 @@ sign in later receive the server copy and replace their local one.
   `Signing-keys` repo straight away (owner's global rule). Never in a committed file of this repo.
 - **The cat draws outside React on purpose:** `Cat.tsx` writes position and canvas from one loop, at
   about 15 ticks a second while the cat rests and none while the page is hidden. Do not move it back
-  into React state. The engine is paused while an in-between clip (sit down, turn) plays, otherwise
-  the cat slides across the floor while getting up.
+  into React state.
+- **The cat never blocks the page:** its layer has `pointer-events: none` and listens on `window`; only a press
+  on the cat that then moves 5 px picks it up. Do not give it a hit box again.
+- **Cards wobble through the CSS `translate` and `rotate` properties**, not `transform`, because motion/react owns
+  `transform` on the same elements. While a card moves, `transition-property` is `none` (sections carry
+  `transition-all`, which smears every step). All three are cleared at rest. `catWorld.ts` measures
+  resting places with `offsetLeft/Top` and box centres, which such movement does not disturb.
+- **The cat's clip times and strides are tied to its pictures:** numbers in `catMind.ts` (leap 0.66 s, stride 0.80, ...)
+  match frames in `tools/cat/moves.py`.
+- **Testing the cat:** `vite build --mode cat-test --outDir <somewhere else>` exposes `window.catTest` (`cat.ask('climb')`,
+  `world`, `draw`), so a script can step it quickly. Normal builds leave that out.
 - **Deep links are sticky:** `@tauri-apps/plugin-deep-link`'s `getCurrent()` returns the last link the
   app received for as long as it runs, not just the launch link. Anything that reads it on mount must
   ignore links it already handled (see `DesktopSignIn.tsx`).

@@ -182,10 +182,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Virtual Pet
               </label>
               <span className="text-xs text-text-muted">
-                A small, lifelike cat that wanders the dashboard and can climb onto section cards.
+                A lifelike cat that climbs your cards, plays with your links and chases your mouse. It never changes a link or blocks a click.
               </span>
               <span className="text-[10px] text-text-muted opacity-80">
-                Based on the Ragdoll cat model by lin-pycom (github.com/lin-pycom/ragdoll-pet), CC BY 4.0, modified.
+                Based on the Ragdoll cat model by lin-pycom (github.com/lin-pycom/ragdoll-pet), CC BY 4.0, reshaped, recoloured and given new movements.
               </span>
             </div>
             <button

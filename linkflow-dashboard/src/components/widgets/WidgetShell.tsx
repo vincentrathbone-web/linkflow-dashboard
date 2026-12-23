@@ -88,7 +88,7 @@ export const WidgetShell: React.FC<WidgetShellProps> = ({
   }, [fixedHeight, heightPx, children]);
 
   return (
-    <div ref={setRef} className="group relative" style={{ height: heightPx }}>
+    <div ref={setRef} data-cat-perch="true" className="group relative" style={{ height: heightPx }}>
       <div
         ref={scrollRef}
         className={`h-full ${fixedHeight ? 'overflow-y-auto [&>:first-child]:min-h-full' : ''}`}

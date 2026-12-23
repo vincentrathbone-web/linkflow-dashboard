@@ -36,7 +36,7 @@ Until December 2026 a WordPress plugin on `controll.co.za` was the server. It di
 | **Floating timer widget** | An always-on-top, embossed Play/Pause/Stop button that floats over the desktop — click to start/resume/pause, hold 1.5s to stop |
 | **System tray control** | The same three-state control from the notification area, including a real press-and-hold-to-stop gesture, with "minimize to tray" on window close |
 | **Daily inspiration** | An optional quote or Bible-verse bubble, fetched and cached server-side — no client-side third-party calls |
-| **Virtual pet** | An optional, lifelike cat that wanders the dashboard, climbs onto sections and can be picked up and dropped (3D model by lin-pycom, CC BY 4.0, rendered to pictures) |
+| **Virtual pet** | An optional, lifelike cat that climbs the cards, plays with copies of link icons, chases the mouse, naps, and can be picked up and dropped (3D model by lin-pycom, CC BY 4.0, rendered to pictures) |
 | **Auto-updates** | Signed releases via `@tauri-apps/plugin-updater`; the LinkFlow server reads the newest GitHub Release and hands the updater its manifest |
 
 ## Architecture

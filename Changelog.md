@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-23 23:20
+
+- New: A slimmer, longer cat with natural, lifelike movements.
+- New: The cat climbs cards, hangs from edges, pulls itself up.
+- New: It stalks, chases and reaches for your mouse.
+- New: It bats around a copy of a link's icon.
+- New: It plays hide and seek, scratches, stretches and naps.
+- Improved: Cards and links wobble gently when the cat lands.
+- Improved: Clicking on the cat now opens the link underneath.
+- Note: Your saved links never change when the cat plays.
+- Note: The new cat arrives with the next app update.
+
 ## 2026-12-23 13:57
 
 - New: The cat now looks real, with soft grey-and-white fur.
