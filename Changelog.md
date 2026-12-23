@@ -5,6 +5,7 @@
 - New: The lifelike cat is now in the online version too.
 - New: Installed Windows apps now find version 0.2.2 by themselves.
 - Fixed: LinkFlow works again after a short server outage.
+- Note: The automatic update was confirmed on an installed app.
 
 ## 2026-12-24 00:58
 

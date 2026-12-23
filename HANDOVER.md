@@ -35,7 +35,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
   itself with the server.
 - **Desktop 0.2.2** (2026-12-24): the realistic cat. Signed installer, signature checked against the app's public key;
   GitHub release `v0.2.2`. Feed checked live: `current_version=0.2.0` and `0.2.1` → 200 with the right signature, `0.2.2` → 204,
-  the download is the published file. Updating a real installed app to it has not been watched yet.
+  the download is the published file. The owner confirmed on 2026-12-24 that their installed app updated itself.
 - **Online version** (2026-12-24 01:20): same build, seen working live with the cat. Undo: on vmcloud1 in
   `/home/controll1/apps/linkflow`, swap `web/` with `web-before-2026-12-24/` and `systemctl restart linkflow`.
 - **Realistic cat companion** (2026-12-23, in desktop 0.2.2 and the online version): a
@@ -98,7 +98,7 @@ Status/pending/lessons digest for the next developer or agent. Client-facing not
    live; `npm run tauri:dev` hang (undiagnosed); copy signed installers to a root `dist/` after
    `tauri build`; reconfirm the YouVersion key (now `YOUVERSION_APP_KEY` in the server `.env`).
 
-7. **Watch one installed 0.2.1 update itself to 0.2.2**, then remove `web-before-2026-12-24/` on vmcloud1 (owner's go-ahead).
+7. Remove the old online version `web-before-2026-12-24/` on vmcloud1 once 0.2.2 has settled (owner's go-ahead).
 8. **A stray `D:\VS Code\package.json`** (outside this repo) sets a `browserslist` that needs
    `@wordpress/browserslist-config`, so Vite here fails with "Cannot find module". Until that file is
    cleaned up, set `BROWSERSLIST=defaults` in the environment for `npm run dev` and both builds.
